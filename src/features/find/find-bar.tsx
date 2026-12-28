@@ -22,13 +22,13 @@ import { statusOf } from './find-status';
 const ICON_BUTTON =
   'flex h-6 w-6 items-center justify-center rounded text-text-muted transition-colors ' +
   'duration-150 hover:bg-armory-interactive hover:text-text-primary ' +
-  'disabled:cursor-not-allowed disabled:opacity-(--opacity-disabled)';
+  'disabled:opacity-(--opacity-disabled)';
 
 function FindControls({ find, onClose }: { find: FindState; onClose(): void }) {
   return (
     <div className="flex h-9 items-center gap-2 px-3">
       {find.progress !== null && (
-        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand-500" />
+        <span data-working className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand-500" />
       )}
       <span className="min-w-0 truncate text-xs text-text-secondary">{statusOf(find)}</span>
       <button

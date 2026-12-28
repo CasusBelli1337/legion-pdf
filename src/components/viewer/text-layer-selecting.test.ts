@@ -11,8 +11,8 @@ import {
   SELECTING_CLASS,
   extendToNearestLine,
   guardTextSelection,
-  releaseSelectionUnder,
 } from './text-layer-selecting';
+import { releaseSelectionUnder } from './press-on-selection';
 
 type Listener = (event: Record<string, unknown>) => void;
 
@@ -68,12 +68,13 @@ function fakeLayer(spans: ReturnType<typeof span>[], extend = vi.fn()) {
   return { layer: layer as unknown as HTMLElement & FakeTarget, classes, children, extend };
 }
 
-const doc = new FakeTarget();
+const doc = Object.assign(new FakeTarget(), { getSelection: () => null });
 const win = new FakeTarget();
 
 beforeEach(() => {
   vi.stubGlobal('document', doc);
   vi.stubGlobal('window', win);
+  vi.stubGlobal('cancelAnimationFrame', () => {});
 });
 afterEach(() => vi.unstubAllGlobals());
 

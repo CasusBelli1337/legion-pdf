@@ -11,6 +11,7 @@ import { ChevronLeft, Search, X } from 'lucide-react';
 import { filterTools, withShortcut, type ToolEntry } from '../tool-catalog';
 import { TYPE } from '@renderer/components/panel';
 import { tipProps } from '../shortcuts';
+import { CrashGuard } from '@renderer/components/crash-guard';
 import { findToolPanel, type ToolPanel } from '../tool-registry';
 import { useActiveSession, useAppStore } from '../store';
 import {
@@ -60,7 +61,7 @@ function ToolRow({ tool, disabled }: { tool: ToolEntry; disabled: boolean }) {
         {...(disabled
           ? tipProps('Open a PDF first', 'right')
           : { ...withShortcut(tool.hint, tool.id), 'data-tip-side': 'right' })}
-        className="flex h-10 w-full items-center gap-3 rounded-md px-2 text-left transition-colors duration-150 hover:bg-armory-interactive disabled:cursor-not-allowed disabled:opacity-(--opacity-disabled) disabled:hover:bg-transparent"
+        className="flex h-10 w-full items-center gap-3 rounded-md px-2 text-left transition-colors duration-150 hover:bg-armory-interactive disabled:opacity-(--opacity-disabled) disabled:hover:bg-transparent"
       >
         <Icon size={18} className="shrink-0 text-brand-400" aria-hidden />
         <span className="min-w-0 flex-1 truncate text-ui text-text-primary">{tool.title}</span>
@@ -150,7 +151,10 @@ function PaneFace({ active }: { active: ToolPanel | null }) {
           key={`${active.id}-body`}
           className="panel-enter flex min-h-0 flex-1 flex-col overflow-y-auto"
         >
-          <ActivePanel />
+          {/* Keyed by tool: opening another tool starts clean. */}
+          <CrashGuard key={active.id} scope="tool">
+            <ActivePanel />
+          </CrashGuard>
         </div>
       </>
     );

@@ -9,6 +9,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
+import { isPlainKey } from '@renderer/lib/keys';
 import { menuPosition } from './menu-geometry';
 
 export interface ContextMenuItem {
@@ -33,13 +34,13 @@ interface ContextMenuProps {
 const ROW =
   'flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs text-text-primary ' +
   'transition-colors duration-150 hover:bg-armory-interactive ' +
-  'disabled:cursor-not-allowed disabled:opacity-(--opacity-disabled)';
+  'disabled:opacity-(--opacity-disabled)';
 
 /** Escape, a scroll, or a click outside — all mean "put it away". */
 function useDismiss(onClose: () => void): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onClose();
+      if (isPlainKey(event, 'Escape')) onClose();
     };
     const onPointerDown = (event: Event): void => {
       const target = event.target;

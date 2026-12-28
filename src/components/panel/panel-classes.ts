@@ -40,7 +40,7 @@ const CONTROL_HEIGHT = 'h-8';
 // Rows of buttons use FIT_ROW so that never happens at a real pane width.
 const BUTTON_BASE =
   'inline-flex items-center justify-center gap-1.5 rounded-md py-1 text-center ' +
-  'leading-tight font-medium transition-colors duration-150 disabled:cursor-not-allowed';
+  'leading-tight font-medium transition-colors duration-150';
 const BUTTON_SHAPE = `${BUTTON_BASE} min-h-8 px-3 text-ui`;
 const BUTTON_SMALL_SHAPE = `${BUTTON_BASE} min-h-7 px-2.5 text-xs`;
 
@@ -72,7 +72,7 @@ export const BUTTON_SMALL = {
 const FIELD_SHAPE =
   'w-full min-w-0 rounded-md border border-armory-border bg-armory-base px-2 text-ui ' +
   'text-text-primary placeholder:text-text-muted outline-none transition-colors duration-150 ' +
-  'focus:border-armory-focus disabled:cursor-not-allowed disabled:text-text-muted';
+  'focus:border-armory-focus disabled:text-text-muted';
 
 /** A one-line text box, number box or drop-down. */
 export const INPUT = `${CONTROL_HEIGHT} ${FIELD_SHAPE}`;
@@ -81,8 +81,7 @@ export const INPUT = `${CONTROL_HEIGHT} ${FIELD_SHAPE}`;
 export const TEXTAREA = `${FIELD_SHAPE} py-1.5 leading-5`;
 
 /** Checkboxes and radio buttons: one size, the brand colour when on. */
-export const CHECK =
-  'mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-brand-600 disabled:cursor-not-allowed';
+export const CHECK = 'mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-brand-600';
 
 const CHOICE_SHAPE = 'min-h-8 rounded-md py-1 text-ui leading-tight transition-colors duration-150';
 
@@ -122,7 +121,7 @@ export const TAB = {
 
 const LINK_TEXT =
   'rounded-sm text-xs font-medium text-brand-400 underline-offset-2 transition-colors ' +
-  'duration-150 hover:underline disabled:cursor-not-allowed disabled:text-text-muted disabled:no-underline';
+  'duration-150 hover:underline disabled:text-text-muted disabled:no-underline';
 
 /** A small action that reads as a link: "Stamp page 4 instead", "Clear the list". */
 export const LINK = `self-start ${LINK_TEXT}`;
@@ -145,7 +144,7 @@ export const ROW = {
 export const ICON_BUTTON =
   'flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-text-muted ' +
   'transition-colors duration-150 hover:bg-armory-interactive hover:text-text-primary ' +
-  'disabled:cursor-not-allowed disabled:opacity-(--opacity-disabled)';
+  'disabled:opacity-(--opacity-disabled)';
 
 /**
  * Spacing. A panel is padded 16 px with 20 px between its sections; inside a

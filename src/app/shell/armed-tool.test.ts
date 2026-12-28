@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { armedToolHint, isTypingTarget, onPageToolId } from './armed-tool';
-
-/** A stand-in for a DOM element: only the two fields the check reads. */
-const element = (fields: { tagName: string; isContentEditable?: boolean }): EventTarget =>
-  fields as unknown as EventTarget;
+import { armedToolHint, onPageToolId } from './armed-tool';
 
 describe('the footer line for an armed tool', () => {
   it('says nothing when a click is just a click', () => {
@@ -33,19 +29,6 @@ describe('the on-page tool, by the id the bar uses', () => {
     expect(onPageToolId('off', 'text')).toBe('add-text');
     expect(onPageToolId('off', 'edit')).toBe('edit-text');
     expect(onPageToolId('off', 'cover')).toBe('cover-text');
-  });
-});
-
-describe('telling typing from a shortcut', () => {
-  it('leaves keys alone inside fields and editable text', () => {
-    expect(isTypingTarget(element({ tagName: 'INPUT' }))).toBe(true);
-    expect(isTypingTarget(element({ tagName: 'TEXTAREA' }))).toBe(true);
-    expect(isTypingTarget(element({ tagName: 'DIV', isContentEditable: true }))).toBe(true);
-  });
-
-  it('treats the page and the buttons as fair game', () => {
-    expect(isTypingTarget(element({ tagName: 'BUTTON' }))).toBe(false);
-    expect(isTypingTarget(null)).toBe(false);
   });
 });
 

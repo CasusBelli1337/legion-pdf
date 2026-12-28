@@ -30,6 +30,10 @@ function texts(receipt: RedactVerifyResult): string[] {
   return reportLines(receipt, UNSAVED).map((line) => line.text);
 }
 
+function toneOf(receipt: RedactVerifyResult, start: string): string | undefined {
+  return reportLines(receipt, UNSAVED).find((line) => line.text.startsWith(start))?.tone;
+}
+
 describe('the redaction report', () => {
   it('opens with the areas and pages, as counted by the run', () => {
     expect(texts(VERIFIED)[0]).toBe('3 marks on 2 pages (pages 2 and 5) destroyed and rebuilt');
@@ -96,8 +100,10 @@ describe('the redaction report', () => {
     };
     const all = texts(carried);
     expect(all).toContain(
-      'Document properties kept: Title. Remove hidden information removes them.'
+      'Document properties kept: Title. They can carry a name. Remove them with Remove hidden information.'
     );
+    // A choice of the run, not a failure of it: never the orange triangle.
+    expect(toneOf(carried, 'Document properties kept')).toBe('info');
     expect(all).toContain('Dropped because they quoted a redacted term: Author');
     expect(all).toContain('Not carried into the redacted copy: XMP metadata, Attached files (1)');
   });

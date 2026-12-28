@@ -12,7 +12,7 @@ import { ChevronDown, ChevronUp, GripVertical } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Button, PanelActions, PanelBody, TYPE } from '@renderer/components/panel';
 import { useAppStore } from '../store';
-import { isTypingTarget } from './armed-tool';
+import { isShortcut } from '@renderer/lib/keys';
 import { closeToolsPane } from './layout-store';
 import type { QuickTool } from './quick-tools-config';
 import { CHOOSABLE_TOOLS, toolsFor } from './quick-tools-choices';
@@ -154,7 +154,7 @@ function FootActions() {
 function useEscapeToClose(): void {
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && !isTypingTarget(event.target)) closeToolsPane();
+      if (isShortcut(event, 'Escape')) closeToolsPane();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

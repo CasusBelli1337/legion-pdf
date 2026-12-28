@@ -44,6 +44,7 @@ import {
 } from '@core/ops';
 import { carryBook } from '@core/ops/scrub-render-book';
 import { unseenPagesOf } from '../services/export/unseen-pages';
+import { unseenOnPages } from '../services/export/unseen-reader';
 import { hiddenRenderOf, type HiddenRender } from '../services/hidden-render';
 import { readPdfFile } from '../services/pdf-intake';
 import { explainSourceFailure } from '../services/source-diagnosis';
@@ -159,7 +160,10 @@ function registerDocumentHandlers(context: IpcContext): void {
     return getBookmarks(context.store.bytes(docId));
   });
 
-  handle(IPC.ops.unseenText, (_event, docId: string) => unseenPagesOf(context.store.bytes(docId)));
+  handle(IPC.ops.unseenText, (_event, docId: string, pages?: number[]) => {
+    const bytes = context.store.bytes(docId);
+    return pages === undefined ? unseenPagesOf(bytes) : unseenOnPages(bytes, pages);
+  });
 
   handle(IPC.ops.bookmarksSet, async (_event, docId: string, tree: BookmarkNode[]) =>
     keep(context, docId, await setBookmarks(context.store.bytes(docId), tree))

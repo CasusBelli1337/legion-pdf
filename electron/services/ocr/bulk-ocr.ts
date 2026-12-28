@@ -104,6 +104,11 @@ export class BulkOcrRunner {
     if (this.running) this.cancelled = true;
   }
 
+  /** True once Cancel is pressed: the file in flight need not wait for memory any longer. */
+  get isStopping(): boolean {
+    return this.cancelled;
+  }
+
   async run(paths: readonly string[], options: BulkOcrOptions): Promise<BulkOcrResult> {
     if (paths.length === 0) throw new RangeError('No files were chosen for text recognition.');
     if (this.running) throw new Error('Text recognition is already running on a set of files.');
@@ -172,8 +177,7 @@ export class BulkOcrRunner {
       file.docId,
       file.bytes,
       { pages: file.pages, language: LANGUAGE, dpi: DPI },
-      (progress) =>
-        this.report(index, total, `${file.name} – page ${progress.current} of ${progress.total}`)
+      (progress) => this.report(index, total, `${file.name} – ${stepOf(progress)}`)
     );
     assertEveryPageRecognized(file.name, file.pages, result);
 
@@ -203,6 +207,12 @@ export class BulkOcrRunner {
   private report(index: number, total: number, phase: string): void {
     this.deps.emitProgress({ docId: null, phase, current: index + 1, total });
   }
+}
+
+/** "page 12 of 65", or the step's own name when it counts nothing ("waiting for free memory"). */
+function stepOf({ phase, current, total }: OcrProgress): string {
+  if (total > 0) return `page ${current} of ${total}`;
+  return phase.charAt(0).toLowerCase() + phase.slice(1);
 }
 
 /**

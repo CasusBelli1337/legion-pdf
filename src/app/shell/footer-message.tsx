@@ -8,7 +8,7 @@
 
 import { useEffect } from 'react';
 import { X } from 'lucide-react';
-import { isTypingTarget } from './armed-tool';
+import { isShortcut } from '@renderer/lib/keys';
 import type { MessageTone } from './footer-message-state';
 
 const STRIP_ID = 'footer-message-strip';
@@ -55,7 +55,7 @@ function closeAndReturn(onClose: () => void): void {
 export function FooterStrip({ text, tone, onClose }: FooterStripProps) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || isTypingTarget(event.target)) return;
+      if (!isShortcut(event, 'Escape')) return;
       closeAndReturn(onClose);
     };
     window.addEventListener('keydown', onKey);

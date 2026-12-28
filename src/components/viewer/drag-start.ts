@@ -17,9 +17,10 @@
  * while the selection is still a caret and no move has been handled.
  */
 
+import { beginMarginDrag, endMarginDrag } from './margin-drag';
 import { startTarget } from './text-layer-snap';
 import type { SnapTarget } from './text-layer-snap';
-import { TEXT_NODE, isWordSpan, wordSpans } from './word-spans';
+import { TEXT_NODE, dividerBoxes, isWordSpan, wordSpans } from './word-spans';
 
 export interface TextPoint {
   node: Node;
@@ -57,7 +58,8 @@ export function startPoint(layer: HTMLElement, x: number, y: number): TextPoint 
   const target = startTarget(
     spans.map((span) => span.getBoundingClientRect()),
     x,
-    y
+    y,
+    dividerBoxes(layer)
   );
   const span = target === null ? undefined : spans[target.index];
   const node = span?.firstChild ?? null;
@@ -71,6 +73,14 @@ export function startPoint(layer: HTMLElement, x: number, y: number): TextPoint 
 
 /** The start of the drag under way, kept until the button comes up. */
 let held: TextPoint | null = null;
+/** Where the button went down, until the pointer leaves that spot. */
+let restingAt: { x: number; y: number } | null = null;
+
+/** The pointer moved with the button down. Windows also reports moves that go nowhere: those are not one. */
+export function noteDragMove(event: MouseEvent): void {
+  if (restingAt === null) return;
+  if (event.clientX !== restingAt.x || event.clientY !== restingAt.y) restingAt = null;
+}
 
 /** DOM's `Node.DOCUMENT_POSITION_PRECEDING`. */
 const PRECEDING = 2;
@@ -81,6 +91,27 @@ function goesUp(point: TextPoint, selection: Selection): boolean {
   if (focus === null) return false;
   if (focus === point.node) return selection.focusOffset < point.offset;
   return (point.node.compareDocumentPosition(focus) & PRECEDING) !== 0;
+}
+
+/**
+ * Before the pointer moves, the selection is only the caret the BROWSER placed
+ * for the press, and on empty paper that can be anywhere: in a caption it was
+ * the end of the case number. A selection from the line to there would be
+ * taken for highlighted text being dragged away.
+ */
+function placeCaret(selection: Selection, start: TextPoint): void {
+  if (selection.focusNode === start.node && selection.focusOffset === start.offset) return;
+  selection.collapse(start.node, start.offset);
+}
+
+function holdBase(
+  selection: Selection,
+  start: TextPoint,
+  focus: { node: Node; offset: number }
+): void {
+  const base = (goesUp(start, selection) ? start.goingUp : undefined) ?? start;
+  if (selection.anchorNode === base.node && selection.anchorOffset === base.offset) return;
+  selection.setBaseAndExtent(base.node, base.offset, focus.node, focus.offset);
 }
 
 /**
@@ -102,9 +133,8 @@ export function holdDragStart(selection: Selection | null): void {
     selection.collapse(held.node, held.offset);
     return;
   }
-  const base = (goesUp(held, selection) ? held.goingUp : undefined) ?? held;
-  if (selection.anchorNode === base.node && selection.anchorOffset === base.offset) return;
-  selection.setBaseAndExtent(base.node, base.offset, focusNode, focusOffset);
+  if (restingAt !== null && selection.isCollapsed) placeCaret(selection, held);
+  else holdBase(selection, held, { node: focusNode, offset: focusOffset });
 }
 
 /**
@@ -113,17 +143,22 @@ export function holdDragStart(selection: Selection | null): void {
  * double-click are the browser's own.
  */
 export function beginDragStart(layer: HTMLElement, event: MouseEvent): TextPoint | null {
-  held = null;
+  endDragStart();
   if (event.button !== 0 || event.shiftKey || event.detail > 1 || isWordSpan(event.target)) {
     return null;
   }
   held = startPoint(layer, event.clientX, event.clientY);
   // After the press's default action, which places the browser's own caret.
-  if (held !== null) setTimeout(() => holdDragStart(layer.ownerDocument.getSelection()), 0);
+  if (held === null) return null;
+  restingAt = { x: event.clientX, y: event.clientY };
+  if (held.goingUp !== undefined) beginMarginDrag(held.span, event.clientX, event.clientY);
+  setTimeout(() => holdDragStart(layer.ownerDocument.getSelection()), 0);
   return held;
 }
 
 /** The button came up: the selection is the attorney's again. */
 export function endDragStart(): void {
   held = null;
+  restingAt = null;
+  endMarginDrag();
 }

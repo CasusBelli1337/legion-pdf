@@ -13,6 +13,7 @@ import { useRef } from 'react';
 import { X } from 'lucide-react';
 import type { SignatureAsset } from '@shared/types';
 import type { SignatureDrag } from './signature-drag';
+import { isPlainKey } from '@renderer/lib/keys';
 
 const REMOVE_CONFIRM =
   'Delete this signature from your library? Documents already signed are not affected.';
@@ -41,7 +42,7 @@ function SignatureTile(props: TileProps) {
         {...drag.handlers(signature)}
         onDoubleClick={onKeep}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') onSelect();
+          if (isPlainKey(event, 'Enter', ' ')) onSelect();
         }}
         className={`flex h-16 w-full cursor-grab touch-none flex-col items-center justify-center gap-1 rounded-md border bg-armory-base p-1 transition-colors duration-150 ${
           selected
@@ -75,7 +76,7 @@ function SignatureTile(props: TileProps) {
         onClick={() => {
           if (window.confirm(REMOVE_CONFIRM)) onRemove();
         }}
-        className="absolute right-0 top-0 rounded bg-armory-elevated/90 p-1 text-text-muted transition-colors duration-150 hover:bg-armory-interactive hover:text-danger disabled:cursor-not-allowed disabled:opacity-(--opacity-disabled)"
+        className="absolute right-0 top-0 rounded bg-armory-elevated/90 p-1 text-text-muted transition-colors duration-150 hover:bg-armory-interactive hover:text-danger disabled:opacity-(--opacity-disabled)"
       >
         <X size={12} aria-hidden />
       </button>

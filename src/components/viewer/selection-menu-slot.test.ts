@@ -1,11 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { getSelectionMenu, registerSelectionMenu } from './selection-menu-slot';
-import { anchorFromRects, hasSelectedText } from './selection-anchor';
-import type { RectLike } from './selection-anchor';
-
-function rect(left: number, top: number, width: number, height: number): RectLike {
-  return { left, top, width, height, right: left + width, bottom: top + height };
-}
+import { hasSelectedText } from './selection-anchor';
 
 describe('selection menu slot', () => {
   afterEach(() => registerSelectionMenu(null));
@@ -43,22 +38,6 @@ describe('selection menu slot', () => {
     stopFirst();
 
     expect(getSelectionMenu()).toBe(second);
-  });
-});
-
-describe('anchorFromRects', () => {
-  it('hangs the menu off the END of the selection', () => {
-    const anchor = anchorFromRects([rect(10, 10, 100, 12), rect(10, 24, 60, 12)], { x: 0, y: 0 });
-    expect(anchor).toEqual({ x: 70, y: 36 });
-  });
-
-  it('ignores the zero-size rects a browser reports at a range boundary', () => {
-    const anchor = anchorFromRects([rect(10, 10, 100, 12), rect(200, 40, 0, 0)], { x: 0, y: 0 });
-    expect(anchor).toEqual({ x: 110, y: 22 });
-  });
-
-  it('falls back to the pointer when the selection reports nothing usable', () => {
-    expect(anchorFromRects([], { x: 42, y: 84 })).toEqual({ x: 42, y: 84 });
   });
 });
 

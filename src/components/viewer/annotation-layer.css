@@ -79,7 +79,7 @@
 .annotationLayer .buttonWidgetAnnotation:is(.checkBox, .radioButton) input[disabled] {
   background: none;
   border: 2px solid var(--input-disabled-border-color);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .annotationLayer .textWidgetAnnotation :is(input, textarea):hover,

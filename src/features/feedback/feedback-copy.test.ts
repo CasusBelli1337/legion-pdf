@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { FeedbackStatus } from '@shared/options-feedback';
 import {
   counterText,
@@ -89,6 +89,19 @@ describe('what the panel says', () => {
     expect(waitingLine({ ...STATUS, waiting: 3, endpointSet: false })).toBe(
       '3 pieces of feedback are saved on this PC and not sent yet. They wait until an update adds a feedback address.'
     );
+  });
+
+  it('names the computer it runs on', () => {
+    vi.stubGlobal('librarius', { platform: 'darwin' });
+    try {
+      expect(waitingLine({ ...STATUS, waiting: 1 })).toContain('saved on this Mac and not sent');
+      expect(resultLine({ kind: 'waiting', why: 'no-endpoint', waiting: 1 }).text).toMatch(
+        /^Saved on this Mac\./
+      );
+      expect(laterLines({ ...STATUS, refusedLater: 2 })[0]).toContain('They stay on this Mac');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('says what became of pieces that were saved first', () => {

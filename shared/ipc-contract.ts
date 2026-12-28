@@ -187,7 +187,7 @@ export interface IpcInvokeContract extends IpcOcrContract {
   };
   'ops:bookmarksGet': { request: [docId: string]; response: BookmarkNode[] };
   /** Read-only: the glyphs nobody can see, page by page (Copy leaves them out). */
-  'ops:unseenText': { request: [docId: string]; response: UnseenPage[] };
+  'ops:unseenText': { request: [docId: string, pages?: number[]]; response: UnseenPage[] };
   'ops:bookmarksSet': { request: [docId: string, tree: BookmarkNode[]]; response: OpResult };
   'ops:scrubMetadata': {
     request: [docId: string, options: ScrubMetadataOptions];

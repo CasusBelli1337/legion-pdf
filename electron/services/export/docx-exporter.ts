@@ -200,7 +200,7 @@ export const docxExporter: Exporter = async (job, context) => {
       scanPictures: job.options.scanPictures ?? 'omit',
       pagePictures,
     });
-    await writeFileAtomic(outputPath, build.bytes);
+    await writeFileAtomic(outputPath, build.bytes, 'export');
     await proveWritten(outputPath, build.bytes.byteLength);
     return resultOf(build, outputPath, recognition?.notes ?? [], [
       ...(scanned.note === null ? [] : [scanned.note]),

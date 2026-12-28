@@ -10,7 +10,8 @@
  *      a token main issued for that use, and is swapped for the real path;
  *   4. the channel HAS a policy row – registering one without is a start-up error.
  *
- * It then runs in its turn on the document it is about (`./turn-table.ts`).
+ * It then runs in its turn on the document it is about (`./turn-table.ts`), and
+ * is known to be running while it does, if it is a big one (`heavy-work.ts`).
  *
  * So a new handler cannot forget the rule: it never receives a path the
  * renderer typed, only one the ledger already holds. The reply goes back in an
@@ -31,6 +32,7 @@ import { policyOf } from '@shared/ipc-policy';
 import type { ChannelPolicy } from '@shared/ipc-policy';
 import { mapPathArgs } from '@shared/path-grants';
 import type { InvokeReply, PushWithGrants } from '@shared/path-grants';
+import { heavyWork } from '../services/heavy-work';
 import { pathGrants } from '../services/path-grants';
 import { toPlainToolError } from '../services/plain-file-error';
 import { parseArgs } from './schemas';
@@ -111,7 +113,7 @@ export function handle<C extends InvokeChannel>(channel: C, handler: Handler<C>)
       if (!isAppWindow(event)) throw new Error('Legion PDF refused a request from another page.');
       const { args, tokens } = redeemPaths(policy, parseArgs(channel, raw));
       const value = await inTurn(channel, args, () =>
-        run(handler, event, args as InvokeRequest<C>)
+        heavyWork.run(channel, () => run(handler, event, args as InvokeRequest<C>))
       );
       // Only a request that succeeded uses its save grant up: a failed export can be retried.
       for (const token of tokens) pathGrants.spend(token);

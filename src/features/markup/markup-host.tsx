@@ -24,6 +24,7 @@ import { useHighlightMode } from './highlight-mode';
 import { disarmMarkupTool, useMarkupTool } from './markup-tool';
 import type { MarkupToolState } from './markup-tool';
 import './markup-cursors.css';
+import { isShortcut } from '@renderer/lib/keys';
 
 /** `<html data-markup-tool>` drives the page cursor; gone whenever nothing is armed. */
 function useToolCursor(armed: MarkupToolState, documentOpen: boolean): void {
@@ -41,7 +42,7 @@ function useEscapeKey(documentOpen: boolean): void {
   useEffect(() => {
     if (!documentOpen) return;
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && stepBackOnEscape()) event.preventDefault();
+      if (isShortcut(event, 'Escape') && stepBackOnEscape()) event.preventDefault();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);

@@ -74,29 +74,47 @@ function layersOf(document: PDFDocument): LayerState | undefined {
   }
 }
 
+/** One page's unseen glyphs, given what the document's layers say. */
+async function unseenOnPage(
+  document: PDFDocument,
+  page: number,
+  layers: LayerState | undefined,
+  book: RenderBook | undefined
+): Promise<UnseenGlyphs> {
+  const reading = await readablePage(document, page, layers, book);
+  const shows = reading === null ? [] : [...reading.verdicts.shows, ...reading.verdicts.formShows];
+  const found = shows.map((show) => boxesIn(show, isUnseen)).filter((boxes) => boxes.length > 0);
+  const open = shows.map((show) => boxesIn(show, isDoubtful)).filter((boxes) => boxes.length > 0);
+  return {
+    page,
+    boxes: found.flat(),
+    runs: found.length,
+    unreadable: reading === null,
+    doubtful: open.flat(),
+    doubtRuns: open.length,
+  };
+}
+
+/** Reads one page at a time, in whatever order the pages are asked for. */
+export function unseenPageReader(
+  document: PDFDocument,
+  book?: RenderBook
+): (page: number) => Promise<UnseenGlyphs> {
+  const layers = layersOf(document);
+  return (page) => unseenOnPage(document, page, layers, book);
+}
+
 /** Every page's unseen glyphs. A scan's text-recognition (OCR) layer is NOT unseen: exporting a scan's text is the point. */
 export async function unseenGlyphs(
   document: PDFDocument,
   book?: RenderBook
 ): Promise<UnseenGlyphs[]> {
-  const layers = layersOf(document);
+  const readOne = unseenPageReader(document, book);
   const pages: UnseenGlyphs[] = [];
   const turn = new Turn();
   for (let page = 1; page <= document.getPageCount(); page += 1) {
     await turn.giveWay();
-    const reading = await readablePage(document, page, layers, book);
-    const shows =
-      reading === null ? [] : [...reading.verdicts.shows, ...reading.verdicts.formShows];
-    const found = shows.map((show) => boxesIn(show, isUnseen)).filter((boxes) => boxes.length > 0);
-    const open = shows.map((show) => boxesIn(show, isDoubtful)).filter((boxes) => boxes.length > 0);
-    pages.push({
-      page,
-      boxes: found.flat(),
-      runs: found.length,
-      unreadable: reading === null,
-      doubtful: open.flat(),
-      doubtRuns: open.length,
-    });
+    pages.push(await readOne(page));
   }
   return pages;
 }

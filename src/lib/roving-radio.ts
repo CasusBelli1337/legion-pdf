@@ -7,6 +7,7 @@
 
 import { useRef } from 'react';
 import type { KeyboardEvent } from 'react';
+import { isPlainKey } from './keys';
 
 const STEP: Readonly<Record<string, 1 | -1>> = {
   ArrowRight: 1,
@@ -67,6 +68,7 @@ export function useRovingRadio(
     },
     ...radioState(index, selected),
     onKeyDown: (event) => {
+      if (!isPlainKey(event, event.key)) return;
       const target = radioKeyTarget(event.key, index, count);
       if (target === null) return;
       event.preventDefault();

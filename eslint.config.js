@@ -59,6 +59,16 @@ export default tseslint.config(
     rules: {
       ...reactHooks.configs.recommended.rules,
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
+      // Chromium's scroll calls return a promise now. Handed back from an effect, React calls it
+      // as the clean-up, throws, and the whole window goes blank (0.10.0: leaving Export).
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'CallExpression[callee.name=/^use(Layout|Insertion)?Effect$/] > ArrowFunctionExpression[expression=true] CallExpression[callee.property.name=/^(scroll|play|animate)/]',
+          message: 'Put this effect in braces: what the call returns is not a clean-up function.',
+        },
+      ],
     },
   },
   {

@@ -16,6 +16,7 @@ import {
   type GrowDirection,
   type PanelSize,
 } from './panel-size';
+import { isPlainKey } from '@renderer/lib/keys';
 
 const KEY_STEP = 16;
 
@@ -122,9 +123,8 @@ export function usePanelWidth(size: PanelSize, grow: GrowDirection): PanelWidth 
 
   const onKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLElement>) => {
-      const step =
-        event.key === 'ArrowLeft' ? -KEY_STEP : event.key === 'ArrowRight' ? KEY_STEP : 0;
-      if (step === 0) return;
+      if (!isPlainKey(event, 'ArrowLeft', 'ArrowRight')) return;
+      const step = event.key === 'ArrowLeft' ? -KEY_STEP : KEY_STEP;
       event.preventDefault();
       apply(clampWidth(size, width + (grow === 'left' ? -step : step)));
     },

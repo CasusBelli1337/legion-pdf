@@ -20,6 +20,7 @@ import { groupMarks } from '@shared/redaction-count';
 import type { ProgressEvent, RedactionBox } from '@shared/types';
 import { markLabel, percentComplete, progressLabel } from './redact-messages';
 import { hiddenSuffix } from './search-findings';
+import { isPlainKey } from '@renderer/lib/keys';
 
 export function PanelNotice({ children }: { children: string }) {
   return <PanelText>{children}</PanelText>;
@@ -32,7 +33,7 @@ export function StatusLine({ label, tone }: { label: string; tone: 'idle' | 'bus
     done: 'bg-status-operational',
   }[tone];
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2" data-working={tone === 'busy' || undefined}>
       <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />
       <span className={TYPE.item}>{label}</span>
     </div>
@@ -157,7 +158,7 @@ export function SearchBox({ query, onQuery, onSearch, searching, disabled }: Sea
         disabled={disabled}
         onChange={(event) => onQuery(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter') onSearch();
+          if (isPlainKey(event, 'Enter')) onSearch();
         }}
         className={`${INPUT} flex-1`}
       />

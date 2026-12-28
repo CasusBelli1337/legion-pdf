@@ -12,8 +12,10 @@ import {
   continueOffer,
   describeOverlap,
   describeRunEnd,
+  offersToContinue,
   prefixSummaries,
   type BatesRun,
+  type BatesRunKey,
 } from './bates-history';
 import type { BatesForm } from './bates-preview';
 import { Caution } from './stamp-views';
@@ -29,14 +31,20 @@ interface ContinueProps {
   runs: readonly BatesRun[];
   form: BatesForm;
   now: Date;
+  /** The numbers this very document was last stamped with, if it was. */
+  stampedHere: BatesRunKey | undefined;
+  formChanged: boolean;
   onTake(patch: Pick<BatesForm, 'startNumber' | 'padWidth'>): void;
   onForget(prefix: string): void;
 }
 
 /** "MER ended at MER004512 on Dec 11 – 4,512 pages" and the offer to carry on. */
-export function BatesContinue({ runs, form, now, onTake, onForget }: ContinueProps) {
+export function BatesContinue(props: ContinueProps) {
+  const { runs, form, now, onTake, onForget } = props;
   const offer = continueOffer(runs, form);
   if (offer === null) return null;
+  const isOffered =
+    !offer.isCurrent && offersToContinue(offer.run, props.stampedHere, props.formChanged);
   return (
     <div className="flex flex-col gap-2 rounded-md border border-armory-border bg-armory-elevated p-2">
       <p className="text-xs leading-relaxed text-text-primary">
@@ -44,7 +52,7 @@ export function BatesContinue({ runs, form, now, onTake, onForget }: ContinuePro
         {offer.isCurrent && ' These numbers pick up right after it.'}
       </p>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        {!offer.isCurrent && (
+        {isOffered && (
           <button
             type="button"
             className={OFFER}

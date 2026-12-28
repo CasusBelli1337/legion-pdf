@@ -8,6 +8,7 @@
 import { keyLabel } from '@shared/platform';
 import { useEffect, useRef } from 'react';
 import type { KeyboardEvent } from 'react';
+import { isCommandKey, isPlainKey } from '@renderer/lib/keys';
 
 interface NoteEditorProps {
   value: string;
@@ -27,7 +28,7 @@ const BOX =
 
 const SAVE =
   'rounded-md bg-brand-700 px-2.5 py-1 text-xs font-medium text-text-on-brand transition-colors ' +
-  'duration-150 hover:bg-brand-600 disabled:cursor-not-allowed disabled:bg-armory-interactive ' +
+  'duration-150 hover:bg-brand-600 disabled:bg-armory-interactive ' +
   'disabled:text-text-muted';
 
 const CANCEL =
@@ -47,11 +48,11 @@ export function NoteEditor(props: NoteEditorProps) {
   }, []);
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
-    if (event.key === 'Escape') {
+    if (isPlainKey(event, 'Escape')) {
       event.preventDefault();
       event.stopPropagation();
       onCancel();
-    } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+    } else if (isCommandKey(event, 'Enter')) {
       event.preventDefault();
       if (!empty && !busy) onSave();
     }

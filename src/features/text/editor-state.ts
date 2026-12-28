@@ -10,6 +10,7 @@
 
 import type { TextFontChoice } from '@shared/types';
 import type { FontMatch } from './font-match';
+import { isCommandKey, isPlainKey, type KeyPress } from '@renderer/lib/keys';
 
 export interface TextDraft {
   text: string;
@@ -123,15 +124,9 @@ export function decideCommit(state: EditorState): CommitDecision {
   return { kind: 'commit', draft: state.draft };
 }
 
-export interface EditorKey {
-  key: string;
-  ctrlKey: boolean;
-  metaKey: boolean;
-}
-
 /** What a keystroke means to the editor. Anything else is just typing. */
-export function decideKey(event: EditorKey): 'commit' | 'cancel' | 'type' {
-  if (event.key === 'Escape') return 'cancel';
-  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) return 'commit';
+export function decideKey(event: KeyPress): 'commit' | 'cancel' | 'type' {
+  if (isPlainKey(event, 'Escape')) return 'cancel';
+  if (isCommandKey(event, 'Enter')) return 'commit';
   return 'type';
 }

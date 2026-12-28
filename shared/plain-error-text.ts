@@ -10,6 +10,7 @@
 import {
   PLAIN_ERRORS,
   type ErrorFacts,
+  type FileAction,
   type FileContext,
   type FileWords,
   type PlainErrorKind,
@@ -103,9 +104,18 @@ function ruleFor(kind: PlainErrorKind): PlainErrorRule {
 /** The sentence one row says about one file. */
 export function plainSentence(kind: PlainErrorKind, context: FileContext = {}): string {
   const rule = ruleFor(kind);
-  const sentence = context.action === 'save' ? (rule.save ?? rule.open) : rule.open;
+  const sentence = SENTENCE_OF[context.action ?? 'open'](rule);
   return sentence(wordsFor(context.filePath));
 }
+
+type Sentence = PlainErrorRule['open'];
+
+const SENTENCE_OF: Record<FileAction, (rule: PlainErrorRule) => Sentence> = {
+  open: (rule) => rule.open,
+  save: (rule) => rule.save ?? rule.open,
+  export: (rule) => (file) =>
+    (rule.save ?? rule.open)(file).replace(/\b([Uu])se Save As\b/g, '$1se Change…'),
+};
 
 const NAME_SLOT = '\u0000';
 const ANY_FILE_WORDS = '(?:“[^”]*”|[Tt]hat file)';
@@ -118,7 +128,7 @@ function patternOf(sentence: (file: FileWords) => string): RegExp {
 
 /** Every sentence the table can say, whatever file it names. */
 const TABLE_SENTENCES: readonly RegExp[] = PLAIN_ERRORS.flatMap((rule) =>
-  rule.save === undefined ? [patternOf(rule.open)] : [patternOf(rule.open), patternOf(rule.save)]
+  Object.values(SENTENCE_OF).map((sentenceOf) => patternOf(sentenceOf(rule)))
 );
 
 /**

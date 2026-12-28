@@ -11,7 +11,7 @@ export function BusyIndicator() {
   if (busy === null) return null;
 
   return (
-    <span className="flex shrink-0 items-center gap-2">
+    <span className="flex shrink-0 items-center gap-2" data-working>
       <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand-500" />
       <span className="max-w-72 truncate text-xs text-text-secondary" title={busy}>
         {busy}

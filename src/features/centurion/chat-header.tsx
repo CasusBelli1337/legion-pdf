@@ -14,6 +14,7 @@ import type { DocumentSession } from '@shared/types';
 import { tipProps } from '@renderer/app/shortcuts';
 import { ICON_BUTTON, ROW } from '@renderer/components/panel';
 import { useRedactionStore } from '@renderer/features/redact/redaction-store';
+import { countMarks } from '@shared/redaction-count';
 import { contextChip, withheldNotice } from './ask-payload';
 import { newConversation } from './centurion-actions';
 import type { ContextSelection } from './ask-payload';
@@ -23,6 +24,7 @@ import { ContextSelector } from './context-selector';
 import { KeysForm } from './keys-form';
 import { providerName, shortModelName } from './model-options';
 import { ModelPicker } from './model-picker';
+import { isPlainKey } from '@renderer/lib/keys';
 
 const SECTION_ID = 'centurion-header-section';
 
@@ -179,13 +181,13 @@ export function ChatHeader({ settings, document }: ChatHeaderProps) {
   const row = useRef<HTMLDivElement>(null);
   const open = useCenturionStore((state) => state.section);
   const pendingMarks = useRedactionStore((state) =>
-    document !== null && state.docId === document.session.id ? state.marks.length : 0
+    document !== null && state.docId === document.session.id ? countMarks(state.marks) : 0
   );
   const withheld = withheldNotice(pendingMarks);
 
   /** Esc shuts the section and gives the keyboard back to the button that opened it. */
   function onKeyDown(event: React.KeyboardEvent): void {
-    if (event.key !== 'Escape' || open === null) return;
+    if (!isPlainKey(event, 'Escape') || open === null) return;
     event.stopPropagation();
     const opener = open === 'keys' ? 'menu' : open;
     useCenturionStore.getState().closeSection();

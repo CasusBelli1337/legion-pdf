@@ -116,7 +116,13 @@ export function StatusSection({ docId }: { docId: string }) {
           onClick={() => void refresh()}
           disabled={busy}
         />
-        {busy && <span className="h-2 w-2 animate-pulse rounded-full bg-brand-500" aria-hidden />}
+        {busy && (
+          <span
+            data-working
+            className="h-2 w-2 animate-pulse rounded-full bg-brand-500"
+            aria-hidden
+          />
+        )}
       </div>
     </Section>
   );

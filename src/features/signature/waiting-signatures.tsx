@@ -6,7 +6,6 @@
  */
 
 import type { PageOverlayContext } from '@renderer/components/viewer';
-import { highestOf } from '@renderer/features/stamps/highest-of';
 import { WaitingLabel } from '@renderer/features/stamps/waiting-label';
 import { placedBoxOf, sourceOf } from './placed-box';
 import type { LivePlacement } from './placement-store';
@@ -22,8 +21,7 @@ export function WaitingSignatures({ context, placements }: WaitingSignaturesProp
   const drawn = placements
     .filter((placement) => placement.page === context.page)
     .map((placement) => ({ placement, ...placedBoxOf(placement, context) }));
-  const highest = highestOf(drawn);
-  if (highest === null) return null;
+  if (drawn.length === 0) return null;
   return (
     <>
       {drawn.map(({ placement, left, top, width, height }) => (
@@ -36,7 +34,7 @@ export function WaitingSignatures({ context, placements }: WaitingSignaturesProp
           style={{ left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` }}
         />
       ))}
-      <WaitingLabel at={highest} text={WAITING_LABEL} />
+      <WaitingLabel kind="signature" text={WAITING_LABEL} />
     </>
   );
 }

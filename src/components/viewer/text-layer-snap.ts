@@ -107,13 +107,35 @@ function endOfPage(boxes: readonly SpanBox[]): SnapTarget | null {
 }
 
 /**
+ * The last box of the line that `line` (left to right) begins, stopping at
+ * anything that parts it in two: the line-number column of the next mini-page
+ * on a condensed sheet, or a caption's ")" column.
+ */
+export function runEnd(
+  boxes: readonly SpanBox[],
+  line: readonly number[],
+  dividers: readonly SpanBox[]
+): number {
+  const first = boxes[line[0] as number] as SpanBox;
+  const isPast = (divider: SpanBox): boolean =>
+    divider.left >= first.right && divider.bottom > first.top && divider.top < first.bottom;
+  const stop = Math.min(...dividers.filter(isPast).map((divider) => divider.left));
+  return line.findLast((index) => (boxes[index] as SpanBox).left < stop) ?? (line[0] as number);
+}
+
+/**
  * Where a drag that starts on empty paper should begin: the start of the line
  * the pointer is level with (the next line down when it is between two), the
  * end of the line when the pointer is past it, the run to the right when it is
  * in a blank between two runs (a caption's gutter), and the start of a word
  * when it is directly above or below one.
  */
-export function startTarget(boxes: readonly SpanBox[], x: number, y: number): SnapTarget | null {
+export function startTarget(
+  boxes: readonly SpanBox[],
+  x: number,
+  y: number,
+  dividers: readonly SpanBox[] = []
+): SnapTarget | null {
   const line = lineFor(boxes, y).sort(
     (a, b) => (boxes[a] as SpanBox).left - (boxes[b] as SpanBox).left
   );
@@ -124,7 +146,7 @@ export function startTarget(boxes: readonly SpanBox[], x: number, y: number): Sn
   if (over !== undefined) return { index: over, edge: 'word' };
   const toTheRight = line.find((index) => (boxes[index] as SpanBox).left > x);
   if (toTheRight !== undefined && toTheRight === line[0]) {
-    return { index: toTheRight, edge: 'start', lineEnd: line.at(-1) as number };
+    return { index: toTheRight, edge: 'start', lineEnd: runEnd(boxes, line, dividers) };
   }
   if (toTheRight !== undefined) return { index: toTheRight, edge: 'start' };
   return { index: line.at(-1) as number, edge: 'end' };

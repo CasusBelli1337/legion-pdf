@@ -279,6 +279,17 @@ describe('BulkOcrRunner.run', () => {
     expect(progress.map((event) => event.current)).toEqual([1, 1, 1, 1, 2, 2, 2, 2]);
   });
 
+  it('names a step that counts no pages, never "page 0 of 0"', async () => {
+    const { runner, progress, deps } = harness();
+    const recognize = deps.runOcr;
+    deps.runOcr = async (docId, bytes, options, onProgress) => {
+      onProgress({ docId, phase: 'Waiting for free memory', current: 0, total: 0 });
+      return recognize(docId, bytes, options, onProgress);
+    };
+    await runner.run(['/in/a.pdf'], OPTIONS);
+    expect(progress[1]?.phase).toBe('a.pdf – waiting for free memory');
+  });
+
   it('fails a file whose recognition covered fewer pages than it claimed to need', async () => {
     const { runner, written } = harness({
       runOcr: vi.fn(async () => runDetail([1])),

@@ -86,8 +86,9 @@ function hiddenInfoLines(carryOver: RedactCarryOver): ReportLine[] {
   const lines: ReportLine[] = [];
   if (carryOver.infoKept.length > 0) {
     lines.push({
-      tone: 'warn',
-      text: `Document properties kept: ${carryOver.infoKept.join(', ')}. Remove hidden information removes them.`,
+      // Kept on purpose, so not a warning among the successes: but one of them can hold a name.
+      tone: 'info',
+      text: `Document properties kept: ${carryOver.infoKept.join(', ')}. They can carry a name. Remove them with Remove hidden information.`,
     });
   }
   if (carryOver.infoDropped.length > 0) {

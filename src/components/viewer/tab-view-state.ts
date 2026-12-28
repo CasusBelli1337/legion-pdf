@@ -50,6 +50,16 @@ export function startTabViewAt(docId: string, spot: Pick<TabViewState, 'page' | 
   writeTabView(docId, { ...spot, current: spot.page });
 }
 
+/**
+ * A document made out of another (a redacted copy, pages pulled out of it)
+ * opens at the size the other was being read at: the page must not shrink or
+ * grow under the attorney at the moment the result appears.
+ */
+export function startTabViewLike(docId: string, sourceId: string): void {
+  const { zoom, fitMode } = readTabView(sourceId);
+  writeTabView(docId, { zoom, fitMode });
+}
+
 /** Called when a tab closes, so a reopened file starts fresh. */
 export function forgetTabView(docId: string): void {
   states.delete(docId);

@@ -78,6 +78,8 @@ function couldNotCheckLine(line: string): string {
 export interface ScrubReceipt {
   /** One or two sentences for the footer. */
   short: string;
+  /** What was done, in one sentence: what the strip leads with. */
+  conclusion: string;
   /** Everything, line by line, for the strip above the page. */
   details: string[];
 }
@@ -129,6 +131,7 @@ export function scrubReceipt(
   const stillThere = stillThereLines(detail, kept);
   return {
     short: shortReceipt(detail, kept, stillThere, nothingOffered),
+    conclusion: removedLine(detail, nothingOffered),
     details: [
       ...detail.clearedFields.map((field) => `Removed: ${field}`),
       ...keptLines(kept),

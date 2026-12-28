@@ -12,6 +12,8 @@ import { detectTextLayer } from '@core/ocr';
 import { inkedPng } from '@core/ocr/png-fixture.testkit';
 import { OcrService } from './ocr-service';
 import type { OcrProgress } from './ocr-service';
+import type { HeldMemory } from './memory-gate';
+import { OcrCancelledError } from './tesseract-cli';
 
 const GB = 1024 ** 3;
 const HOCR = `<div class='ocr_page' title='bbox 0 0 255 330'><span class='ocrx_word'
@@ -35,7 +37,9 @@ function harness(keepsPages = true) {
   const progress: OcrProgress[] = [];
   const pages: number[] = [];
   const whileReading = vi.fn(async (_page: number): Promise<void> => undefined);
+  const held: HeldMemory = { heldBy: () => null, bytes: () => 8 * GB, setWaiting: () => undefined };
   const service = new OcrService({
+    heldMemory: held,
     requestRaster: async ({ page }) => {
       pages.push(page);
       await whileReading(page);
@@ -49,7 +53,7 @@ function harness(keepsPages = true) {
     keepsPages,
     measureEveryMs: 1,
   });
-  return { machine, progress, pages, service, whileReading };
+  return { held, machine, progress, pages, service, whileReading };
 }
 
 describe('a scan that does not fit in the free memory', () => {
@@ -58,6 +62,28 @@ describe('a scan that does not fit in the free memory', () => {
     machine.freeMemBytes = 0.1 * GB;
     await expect(service.run('doc-1', await threePages(), OPTIONS)).rejects.toThrow(
       /not enough free memory to recognize this scan.*It was not started/
+    );
+    expect(pages).toEqual([]);
+  });
+
+  it('says it is waiting while a document just opened holds the memory, then starts', async () => {
+    const { machine, pages, progress, service, held } = harness();
+    machine.freeMemBytes = 0.1 * GB;
+    held.heldBy = () => 'opening';
+    setTimeout(() => (machine.freeMemBytes = 8 * GB), 40);
+    await service.run('doc-1', await threePages(), OPTIONS);
+    expect(progress[0]).toMatchObject({ phase: 'Waiting for free memory', current: 0, total: 0 });
+    expect(progress[0]?.message).toContain('has only just opened');
+    expect(pages).toHaveLength(3);
+  });
+
+  it('can be canceled while it waits, before a page is read', async () => {
+    const { machine, pages, service, held } = harness();
+    machine.freeMemBytes = 0.1 * GB;
+    held.heldBy = () => 'opening';
+    setTimeout(() => service.cancel('doc-1'), 20);
+    await expect(service.run('doc-1', await threePages(), OPTIONS)).rejects.toThrow(
+      new OcrCancelledError().message
     );
     expect(pages).toEqual([]);
   });

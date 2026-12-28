@@ -21,6 +21,7 @@ import {
   SAVE_COPY_NOTE,
 } from './signed-messages';
 import type { SignedAsk } from './signed-messages';
+import { isPlainKey } from '@renderer/lib/keys';
 
 export type SignedChoice = 'copy' | 'anyway' | 'cancel';
 
@@ -37,7 +38,7 @@ export function SignedConfirm({ ask, removal, onChoice }: SignedConfirmProps) {
   useEffect(() => card.current?.focus(), []);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onChoice('cancel');
+      if (isPlainKey(event, 'Escape')) onChoice('cancel');
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);

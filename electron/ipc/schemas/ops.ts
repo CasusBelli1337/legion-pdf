@@ -131,7 +131,7 @@ export const OPS_SCHEMAS = {
   'ops:insertBlank': z.tuple([docId, insertBlank]),
   'ops:insertFrom': z.tuple([docId, insertFrom]),
   'ops:bookmarksGet': DOC_ONLY,
-  'ops:unseenText': DOC_ONLY,
+  'ops:unseenText': z.tuple([docId, pages.optional()]),
   'ops:bookmarksSet': z.tuple([docId, bookmarkTree]),
   'ops:scrubMetadata': z.tuple([docId, scrubOptions]),
   'ops:inspectHidden': DOC_ONLY,

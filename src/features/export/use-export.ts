@@ -21,7 +21,7 @@ import type {
   ScanPictureMode,
 } from '@shared/types';
 import { ALL_PAGES } from '@renderer/features/stamps';
-import { plainExportError, suggestedName } from './export-messages';
+import { folderOfOutput, plainExportError, suggestedName } from './export-messages';
 import { clearedToStart } from './start-gate';
 import { exportMemory, rememberExport } from './export-settings';
 
@@ -57,6 +57,16 @@ export interface ExportController {
   cancel(): void;
 }
 
+/**
+ * Where each kind of export went last, for this run of the app. Main keeps its own
+ * copy, which is the one that opens the dialog; this one only says so in the panel.
+ */
+const lastFolders = new Map<ExportFormat, string>();
+
+export function lastFolderFor(format: ExportFormat): string | null {
+  return lastFolders.get(format) ?? null;
+}
+
 const IDLE: ExportState = { docId: null, phase: 'idle', progress: null, result: null, error: null };
 
 function openingForm(): ExportForm {
@@ -85,6 +95,16 @@ export function exportOptionsFrom(form: ExportForm): ExportOptions {
   if (form.format === 'jpeg') options.quality = form.quality;
   if (form.format === 'docx') options.scanPictures = form.scanPictures;
   return options;
+}
+
+/**
+ * A file picked in the save dialog is good for one export: main will not write
+ * it a second time without the attorney picking it again. A place picked for
+ * the next one while this one ran stays picked.
+ */
+function afterExport(form: ExportForm, exported: ExportForm): ExportForm {
+  const isSpent = exportFormatInfo(exported.format).output === 'file';
+  return isSpent && form.outputPath === exported.outputPath ? { ...form, outputPath: null } : form;
 }
 
 type SetForm = Dispatch<SetStateAction<ExportForm>>;
@@ -132,7 +152,9 @@ function useExportActions({ docId, fileName, form, setForm, setState }: ActionDe
     void window.librarius.export
       .chooseOutput(form.format, suggestedName(fileName, form.format))
       .then((chosen) => {
-        if (chosen !== null) setForm((previous) => ({ ...previous, outputPath: chosen }));
+        if (chosen === null) return;
+        lastFolders.set(form.format, folderOfOutput(form.format, chosen));
+        setForm((previous) => ({ ...previous, outputPath: chosen }));
       })
       .catch(fail);
   }, [fail, fileName, form.format, setForm]);
@@ -148,11 +170,7 @@ function useExportActions({ docId, fileName, form, setForm, setState }: ActionDe
           .run(docId, exportOptionsFrom(form))
           .then((result) => {
             setState({ docId, phase: 'done', progress: null, result, error: null });
-            // A file picked in the save dialog is good for one export: main will
-            // not write it a second time without the attorney picking it again.
-            if (exportFormatInfo(form.format).output === 'file') {
-              setForm((previous) => ({ ...previous, outputPath: null }));
-            }
+            setForm((previous) => afterExport(previous, form));
           })
           .catch(fail);
       });

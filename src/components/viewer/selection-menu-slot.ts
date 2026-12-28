@@ -16,16 +16,15 @@
 
 import { useSyncExternalStore } from 'react';
 import type { ComponentType } from 'react';
+import type { SelectionArea } from './selection-anchor';
 
 /**
- * What the viewer hands the registered menu. Client (viewport) coordinates of
- * the point the menu hangs off — the end of the selection, or the pointer for a
- * right-click. The menu keeps ITSELF inside the window; the viewer only says
- * where the gesture was.
+ * What the viewer hands the registered menu: where the selection is, in client
+ * coordinates. The menu knows its own size, so it places ITSELF
+ * (./selection-place) – clear of the selection and inside the window.
  */
 export interface SelectionMenuSlotProps {
-  x: number;
-  y: number;
+  area: SelectionArea;
   /** Called by the menu when it is finished; the viewer then unmounts it. */
   onClose?: () => void;
 }

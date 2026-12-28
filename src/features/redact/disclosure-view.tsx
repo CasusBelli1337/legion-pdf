@@ -54,7 +54,9 @@ export function DisclosureView() {
   return (
     <div className="flex flex-col gap-2 rounded-md border border-armory-border bg-armory-elevated p-3">
       {status === 'checking' && (
-        <p className="animate-pulse text-xs text-text-secondary">{DISCLOSURE_CHECKING}</p>
+        <p data-working className="animate-pulse text-xs text-text-secondary">
+          {DISCLOSURE_CHECKING}
+        </p>
       )}
       {status === 'failed' && <p className="text-xs text-text-secondary">{DISCLOSURE_FAILED}</p>}
       {status === 'ready' && (

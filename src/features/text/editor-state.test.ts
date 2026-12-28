@@ -144,9 +144,10 @@ describe('what a keystroke means', () => {
     expect(decideKey({ key: 'Enter', ctrlKey: false, metaKey: false })).toBe('type');
   });
 
-  it('always abandons on Escape', () => {
+  it('abandons on Escape alone', () => {
     expect(decideKey({ key: 'Escape', ctrlKey: false, metaKey: false })).toBe('cancel');
-    expect(decideKey({ key: 'Escape', ctrlKey: true, metaKey: false })).toBe('cancel');
+    // Ctrl+Esc opens the Start menu; words already typed must outlive that.
+    expect(decideKey({ key: 'Escape', ctrlKey: true, metaKey: false })).toBe('type');
   });
 
   it('leaves every other key to the textarea', () => {

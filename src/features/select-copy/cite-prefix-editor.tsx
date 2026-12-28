@@ -7,6 +7,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { isPlainKey } from '@renderer/lib/keys';
 
 export interface CitePrefixEditorProps {
   value: string;
@@ -31,8 +32,8 @@ export function CitePrefixEditor({ value, onCommit, onCancel }: CitePrefixEditor
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter') onCommit(draft.trim());
-          if (event.key === 'Escape') onCancel();
+          if (isPlainKey(event, 'Enter')) onCommit(draft.trim());
+          if (isPlainKey(event, 'Escape')) onCancel();
         }}
         onBlur={() => onCommit(draft.trim())}
         placeholder="Cite prefix – e.g. Hollis Decl."

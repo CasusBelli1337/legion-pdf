@@ -41,6 +41,13 @@ export function folderOf(filePath: string): string {
   return cut <= 0 ? filePath : filePath.slice(0, cut);
 }
 
+/** That folder by its own name: what tells two files called "Motion.pdf" apart in the list. */
+export function folderNameOf(filePath: string): string {
+  const folder = folderOf(filePath);
+  if (folder === filePath) return '';
+  return folder.split(/[\\/]/).pop() ?? '';
+}
+
 /** Said out loud, never silently: the file is gone AND it left the list. */
 export function missingFileNotice(fileName: string): string {
   return `${plainSentence('notFound', { filePath: fileName })} It has been taken off this list.`;

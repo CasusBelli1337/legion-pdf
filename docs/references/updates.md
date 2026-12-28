@@ -101,8 +101,11 @@ date). The GitHub provider reads `github.com/CasusBelli1337/legion-pdf/releases.
 installer from the newest release. Drafts and pre-releases are not offered.
 
 A Mac version adds its own files to the same release (docs/references/mac-build.md). A Windows
-release carries exactly three files: `LegionPDF-<version>-Setup.exe`, its
-`.blockmap`, and `latest.yml`. The `.blockmap` lets the NEXT update download only the changed
+release carries exactly four files: `LegionPDF-<version>-Setup.exe`, its
+`.blockmap`, `latest.yml`, and `LegionPDF-Setup.exe`: the same installer, byte for byte, under a
+name that never changes, so the download page can link to
+`releases/latest/download/LegionPDF-Setup.exe`. The updater never reads that copy: `latest.yml`
+and the `.blockmap` name the versioned file. The `.blockmap` lets the NEXT update download only the changed
 blocks (electron-updater fetches the running version's blockmap from its own release and the
 new one; when either is missing it downloads the whole installer, about 170 MB).
 
@@ -254,11 +257,16 @@ first step that is not green and say which; nothing here publishes until step 8.
    docs/releases/<x.y.z>.md`. It refuses a folder with `TEST-BUILD.txt`, one without
    `SUMMARY.txt`, one whose `SUMMARY.txt` does not say `kind release`, and one whose
    `SUMMARY.txt` does not say every program and library was checked and signed; it re-checks
-   `latest.yml` against the installer, then makes release `v<x.y.z>` at the built commit with
-   the three files. Within about four hours (or 30 s after a colleague next opens the app)
+   `latest.yml` against the installer, copies the installer to `LegionPDF-Setup.exe` (and stops
+   if the copy's hash differs), makes release `v<x.y.z>` at the built commit, and compares
+   GitHub's own hash of every file with the one sent. The release carries four files (plus the
+   Mac's, when there is a Mac build). Within about four hours (or 30 s after a colleague next opens the app)
    every copy from 0.9.0 on shows the triangle. A 0.7.0 copy has no updater: its users install
    by hand once.
-9. **Afterwards**: open the release page and check the three files are there; on the VM,
+9. **Afterwards**: open the release page and check that the release carries four files
+   (`LegionPDF-<version>-Setup.exe`, its `.blockmap`, `latest.yml`, `LegionPDF-Setup.exe`), and
+   that https://github.com/CasusBelli1337/legion-pdf/releases/latest/download/LegionPDF-Setup.exe
+   downloads; on the VM,
    install the copy downloaded from GitHub (not the local one) and confirm "Check for updates"
    now says "Legion PDF is up to date" (before the first release with a `latest.yml` it says
    "Could not check for updates right now", because GitHub answers 404).

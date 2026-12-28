@@ -7,7 +7,7 @@
 export const TOOLBAR_BUTTON =
   'flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-text-secondary ' +
   'transition-colors duration-150 hover:bg-armory-interactive hover:text-text-primary ' +
-  'disabled:cursor-not-allowed disabled:opacity-(--opacity-disabled) disabled:hover:bg-transparent';
+  'disabled:opacity-(--opacity-disabled) disabled:hover:bg-transparent';
 
 export const TOOLBAR_PRESET =
   'flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs transition-colors ' +
@@ -17,7 +17,7 @@ export const TOOLBAR_PRESET =
 export const TOOLBAR_LABELLED =
   'flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-ui font-medium ' +
   'text-text-secondary transition-colors duration-150 hover:bg-armory-interactive ' +
-  'hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-(--opacity-disabled) ' +
+  'hover:text-text-primary disabled:opacity-(--opacity-disabled) ' +
   'disabled:hover:bg-transparent';
 
 /** How any toolbar button shows that its tool or panel is the one in use. */

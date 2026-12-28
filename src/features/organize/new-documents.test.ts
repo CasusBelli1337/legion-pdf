@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DocumentSession } from '@shared/types';
 import { useAppStore } from '../../app/store';
+import { readTabView, writeTabView } from '../../components/viewer/tab-view-state';
 import { openNewDocuments } from './new-documents';
 
 /**
@@ -42,6 +43,17 @@ describe('openNewDocuments', () => {
       'part-3',
     ]);
     expect(useAppStore.getState().activeId).toBe('part-3');
+  });
+
+  it('opens at the zoom and fit the original was showing', async () => {
+    stubBridge((docId) => Promise.resolve(session(docId)));
+    writeTabView('original', { zoom: 2.33, fitMode: 'width', page: 7, offset: 0.4 });
+
+    await openNewDocuments(['copy'], 'original');
+
+    expect(readTabView('copy')).toMatchObject({ zoom: 2.33, fitMode: 'width', page: 1, offset: 0 });
+    await openNewDocuments(['combined']);
+    expect(readTabView('combined').fitMode).toBe('auto');
   });
 
   it('opens nothing when an op created nothing', async () => {

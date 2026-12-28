@@ -20,7 +20,7 @@ export function StatusLine({ label, tone }: { label: string; tone: 'idle' | 'bus
     done: 'bg-status-operational',
   }[tone];
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2" data-working={tone === 'busy' || undefined}>
       <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />
       <span className={TYPE.item}>{label}</span>
     </div>

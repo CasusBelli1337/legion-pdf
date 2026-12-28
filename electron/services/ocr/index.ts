@@ -9,6 +9,7 @@ export { readBurnedPages } from './burned-pages';
 export type { BurnedPageDeps, ReadBack } from './burned-pages';
 export { OcrService } from './ocr-service';
 export type { OcrProgress, OcrServiceDeps } from './ocr-service';
+export type { HeldMemory } from './memory-gate';
 export { measureMachine } from './machine';
 export { runPool, throwIfCancelled } from './pool';
 export { MAX_OCR_WORKERS, planOcrWorkers } from './worker-plan';

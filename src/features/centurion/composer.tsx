@@ -6,12 +6,12 @@
 import { useState } from 'react';
 import { ArrowUp, Wrench } from 'lucide-react';
 import { tipProps } from '@renderer/app/shortcuts';
+import { isCommandKey, isPlainKey } from '@renderer/lib/keys';
 
 const KEYS_HINT = 'Enter sends. Shift+Enter starts a new line.';
 
 const ROUND_BUTTON =
-  'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors duration-150 ' +
-  'disabled:cursor-not-allowed';
+  'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors duration-150';
 
 interface ComposerProps {
   /** An answer is on its way. The next question can be typed, not sent. */
@@ -52,8 +52,8 @@ export function Composer(props: ComposerProps) {
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>): void {
-    // isComposing: Enter that picks a word in an input method is not "send".
-    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+    // Not Enter that picks a word in an input method, nor Shift+Enter, which starts a new line.
+    if (!isPlainKey(event, 'Enter') && !isCommandKey(event, 'Enter')) return;
     event.preventDefault();
     send();
   }

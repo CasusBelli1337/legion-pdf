@@ -23,9 +23,10 @@ import type {
   OcrRunReceipt,
 } from '@shared/types';
 import { BulkOcrRunner, OcrService, measureMachine, resolveTesseract } from '../services/ocr';
-import type { OcrProgress, OcrServiceDeps, TesseractLocation } from '../services/ocr';
+import type { HeldMemory, OcrProgress, OcrServiceDeps, TesseractLocation } from '../services/ocr';
 import { writeFileAtomic } from '../services/atomic-write';
 import { devOverride } from '../services/dev-overrides';
+import { heavyWork } from '../services/heavy-work';
 import { NotGrantedError, pathGrants } from '../services/path-grants';
 import { readPdfFile } from '../services/pdf-intake';
 import type { IpcContext } from './context';
@@ -42,12 +43,29 @@ function locateTesseract(): TesseractLocation {
   });
 }
 
+/** Every process of the app together, in bytes. Shared pages count more than once: an upper bound. */
+function appMemoryBytes(): number {
+  const kilobytes = app
+    .getAppMetrics()
+    .reduce((total, { memory }) => total + memory.workingSetSize, 0);
+  return kilobytes * 1024;
+}
+
+function appMemory(): HeldMemory {
+  return {
+    heldBy: () => heavyWork.heldBy(),
+    bytes: appMemoryBytes,
+    setWaiting: (isWaiting) => heavyWork.setWaiting(isWaiting),
+  };
+}
+
 /** Everything but the progress sink, which differs for a tab and for a bulk run. */
 function serviceDeps(context: IpcContext): Omit<OcrServiceDeps, 'emitProgress'> {
   return {
     requestRaster: (request) => context.requestRaster(request),
     locate: locateTesseract,
     measureMachine,
+    heldMemory: appMemory(),
     tempRoot: app.getPath('temp'),
     // The doc store's own survey of these very bytes: a tab and a bulk file alike.
     pagesTooLargeToDraw: (docId) => context.store.session(docId).pagesTooLargeToDraw ?? [],
@@ -77,7 +95,7 @@ async function fileExists(path: string): Promise<boolean> {
  * reason. Page progress is re-labelled by the runner as "<file> — page N of M".
  */
 export function createBulkRunner(context: IpcContext, service: OcrService): BulkOcrRunner {
-  return new BulkOcrRunner({
+  const runner: BulkOcrRunner = new BulkOcrRunner({
     // The same intake as opening a file: a password-protected court form is
     // decrypted here instead of failing inside the run.
     readFile: readPdfFile,
@@ -88,6 +106,10 @@ export function createBulkRunner(context: IpcContext, service: OcrService): Bulk
     runOcr: (docId, bytes, options, onProgress) => {
       const perFile = new OcrService({
         ...serviceDeps(context),
+        heldMemory: {
+          ...appMemory(),
+          heldBy: () => (runner.isStopping ? null : heavyWork.heldBy()),
+        },
         emitProgress: (progress: OcrProgress) => onProgress(progress),
       });
       return perFile.run(docId, bytes, options);
@@ -98,6 +120,7 @@ export function createBulkRunner(context: IpcContext, service: OcrService): Bulk
     exists: fileExists,
     emitProgress: (event) => context.emitProgress(IPC.ocr.progress, event),
   });
+  return runner;
 }
 
 /**

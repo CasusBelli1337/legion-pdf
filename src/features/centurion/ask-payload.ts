@@ -87,7 +87,7 @@ export function withheldNotice(pendingMarks: number): string | null {
   if (pendingMarks === 0) return null;
   const one = pendingMarks === 1;
   return (
-    `${countOf(pendingMarks, 'marked area')} ${one ? 'is' : 'are'} not redacted yet; ` +
+    `${countOf(pendingMarks, 'redaction mark')} ${one ? 'is' : 'are'} not redacted yet; ` +
     `${one ? 'its' : 'their'} text is left out of what Centurion reads.`
   );
 }

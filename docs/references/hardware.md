@@ -92,7 +92,8 @@ with this and 5.5 s before, with the same words and characters found.
 | File | Role |
 | ---- | ---- |
 | `electron/services/ocr/memory-plan.ts` | `memoryToWrite(scan)`: what the last step needs. Pure, with its constants |
-| `electron/services/ocr/memory-gate.ts` | Asks before the first page and again before the write, for up to five seconds |
+| `electron/services/ocr/memory-gate.ts` | Asks before the first page and again before the write, for up to five seconds – longer while the app's own work holds the memory |
+| `electron/services/heavy-work.ts` | Which big jobs are running or have just finished (the guard runs them as jobs) |
 | `electron/services/ocr/kept-pages.ts` | Pages read so far, kept against the exact bytes they came from |
 | `shared/ocr-memory.ts` | The sentences the attorney reads |
 
@@ -102,6 +103,11 @@ copies are the new version in the main process and the window's copy while it sw
 versions. Reading in batches would not lower that, because each batch would write
 the whole file again; keeping the pages read does the same job.
 
+- **The app itself is about to give memory back:** a document opened, or another big job
+  ended, less than two minutes ago, or a job is still running. The run waits, says why, and
+  can be canceled; it goes on by itself when there is room. It does not wait when even all the
+  app's own memory would not be enough. (Measured on an 8 GB laptop: a 304-page scan refused
+  seconds after opening ran 90 seconds later with nothing closed.)
 - **It will not fit:** nothing is started, and the panel says how much is needed
   and how much is free.
 - **It no longer fits once the pages are read,** or memory runs out while they are

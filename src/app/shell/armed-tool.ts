@@ -66,11 +66,3 @@ function toolHint(markup: MarkupToolState, text: TextTool): ToolHint | null {
   if (markup !== 'off') return MARKUP_HINTS[markup];
   return text !== 'off' ? TEXT_HINTS[text] : null;
 }
-
-/** True when a key press belongs to something being typed into. */
-export function isTypingTarget(target: EventTarget | null): boolean {
-  if (target === null || typeof target !== 'object') return false;
-  const element = target as { tagName?: string; isContentEditable?: boolean };
-  if (element.isContentEditable === true) return true;
-  return ['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName ?? '');
-}

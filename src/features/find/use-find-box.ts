@@ -12,13 +12,13 @@ import { boxOptions, initialHighlight, textRowLabel } from './box-options';
 import { useBoxKeys } from './use-box-keys';
 import { useFind } from './use-find';
 import { useMatchPreview } from './use-match-preview';
+import { isCommandKey } from '@renderer/lib/keys';
 
 /** Ctrl+F: the cursor into the box, what was there selected so typing replaces it. */
 function useFindShortcut(inputRef: RefObject<HTMLInputElement | null>): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      const isCtrlF = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f';
-      if (!isCtrlF || event.shiftKey || event.altKey) return;
+      if (!isCommandKey(event, 'f')) return;
       event.preventDefault();
       inputRef.current?.focus();
       inputRef.current?.select();

@@ -11,8 +11,7 @@
  */
 
 import { existsSync } from 'node:fs';
-import { access, mkdir, stat } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { access, stat } from 'node:fs/promises';
 import { app, nativeImage } from 'electron';
 import { exportFormatInfo } from '@shared/export-formats';
 import { IPC } from '@shared/ipc';
@@ -28,7 +27,6 @@ import type {
 import { writeFileAtomic } from '../services/atomic-write';
 import { devOverride } from '../services/dev-overrides';
 import { NotGrantedError, pathGrants } from '../services/path-grants';
-import { withPlainFileErrors } from '../services/plain-file-error';
 import { extensionOf } from '../services/safe-file-names';
 import { chooseExportOutput } from '../services/native-dialogs';
 import {
@@ -36,6 +34,7 @@ import {
   exportPlan,
   openPdfText,
   rememberedLayout,
+  requireOutputFolder,
   resolvePages,
 } from '../services/export';
 import type { ExporterContext, PageRaster } from '../services/export';
@@ -74,12 +73,9 @@ function toJpeg(png: Uint8Array, quality: number): Uint8Array {
   return new Uint8Array(jpeg);
 }
 
-/** Same atomic write every save uses, plus the folder if it is not there yet. */
+/** Same atomic write every save uses, with the export panel's own remedies. */
 async function writeExportFile(path: string, bytes: Uint8Array): Promise<void> {
-  await withPlainFileErrors({ filePath: path, action: 'save' }, () =>
-    mkdir(dirname(path), { recursive: true })
-  );
-  await writeFileAtomic(path, bytes);
+  await writeFileAtomic(path, bytes, 'export');
 }
 
 /** The bundled binary, resolved the same way `electron/ipc/ocr.ts` resolves it. */
@@ -223,6 +219,7 @@ export function registerExportHandlers(context: IpcContext): void {
     IPC.export.run,
     async (_event, docId: string, options: ExportOptions): Promise<ExportResult> => {
       assertOutputFits(options);
+      await requireOutputFolder(options);
       await looked(context, docId, options);
       const result = await runner.run(docId, options);
       for (const file of result.files) pathGrants.noteWritten(file);

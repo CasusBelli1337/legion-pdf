@@ -176,6 +176,19 @@ describe('Remove hidden information', () => {
     expect(shown?.choices.map((choice) => choice.label)).toEqual(['Close']);
   });
 
+  it('leads with what was removed when no page had to be drawn to prove it', async () => {
+    const { proof: _proof, ...unproved } = DETAIL;
+    ops.inspectHidden.mockResolvedValueOnce(NOTHING_FOUND);
+    ops.scrubMetadata.mockResolvedValueOnce({
+      ...{ bytes: new Uint8Array([1]), pagesIn: 1, pagesOut: 1 },
+      detail: unproved,
+    });
+    await removeHiddenInformationFrom('doc-1', async (work) => work());
+    expect(useDocumentPromptStore.getState().prompt?.conclusion).toBe(
+      'Properties and metadata were removed; nothing else hidden was found.'
+    );
+  });
+
   it('on a big document, says the page count before it even looks', async () => {
     useAppStore.setState({ sessions: [{ id: 'doc-1', pageCount: 3_000 } as DocumentSession] });
     try {

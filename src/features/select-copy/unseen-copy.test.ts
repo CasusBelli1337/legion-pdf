@@ -27,7 +27,7 @@ describe('Copy leaves out text nobody can see', () => {
     expect(withoutUnseen(items, [])).toEqual(items);
   });
 
-  it('asks main once per document, and reads the page without the unseen item', async () => {
+  it('asks main once per page, for that page alone, and reads the page without the unseen item', async () => {
     const unseenText = vi.fn(async () => [{ page: 1, boxes: [HIDDEN_BOX], unreadable: false }]);
     vi.stubGlobal('window', { librarius: { ops: { unseenText } } });
     const page = {
@@ -42,7 +42,7 @@ describe('Copy leaves out text nobody can see', () => {
     const first = await source.loadPage(1);
     await source.loadPage(1);
     expect(first.items.map((entry) => entry.str)).toEqual(['Visible line', '']);
-    expect(unseenText).toHaveBeenCalledTimes(1);
+    expect(unseenText.mock.calls).toEqual([['doc-1', [1]]]);
     vi.unstubAllGlobals();
   });
 });

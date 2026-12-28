@@ -13,18 +13,19 @@ import { firstRedactionIn, offsetShowing } from './first-redaction';
 /**
  * Open the redacted document in its own tab, make it the active one, and start
  * it at the first black box: the report beside it says what was destroyed, and
- * page 1 may show none of it.
+ * page 1 may show none of it. It opens at the zoom the original was at.
  */
 export async function openRedactedDocument(
   docId: string,
   bytes: Uint8Array,
-  boxes: readonly RedactionBox[]
+  boxes: readonly RedactionBox[],
+  sourceId: string
 ): Promise<void> {
   const first = firstRedactionIn(boxes);
   if (first !== null) {
     startTabViewAt(docId, { page: first.page, offset: await offsetShowing(bytes, first) });
   }
-  await openNewDocuments([docId]);
+  await openNewDocuments([docId], sourceId);
 }
 
 /**

@@ -31,8 +31,11 @@ export type PlainErrorKind =
   | 'damaged'
   | 'damagedInside';
 
-/** Reading a file in (open, combine, insert, convert) or writing one out (every save). */
-export type FileAction = 'open' | 'save';
+/**
+ * Reading a file in (open, combine, insert, convert) or writing one out: a save,
+ * or an export, whose way to another place is "Change…" in its panel, not Save As.
+ */
+export type FileAction = 'open' | 'save' | 'export';
 
 export interface FileContext {
   /** The file the failure is about; read from the message when not given. */

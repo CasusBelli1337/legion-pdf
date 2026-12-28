@@ -9,9 +9,10 @@ import { Pencil, Trash2 } from 'lucide-react';
 import { LongName } from '../long-name';
 import type { BookmarkNode } from '@shared/types';
 import type { BookmarkDraft, BookmarkPath } from './bookmark-edits';
+import { isPlainKey } from '@renderer/lib/keys';
 
 const ICON_BUTTON =
-  'shrink-0 rounded p-1 text-text-muted transition-colors duration-150 hover:bg-armory-interactive hover:text-text-primary disabled:cursor-not-allowed disabled:text-text-muted';
+  'shrink-0 rounded p-1 text-text-muted transition-colors duration-150 hover:bg-armory-interactive hover:text-text-primary disabled:text-text-muted';
 
 const SMALL_BUTTON = 'rounded px-2 py-0.5 text-xs transition-colors duration-150';
 
@@ -47,8 +48,8 @@ export function InlineEdit(props: InlineEditProps) {
         disabled={props.disabled}
         onChange={(event) => props.onChange(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter') props.onConfirm();
-          if (event.key === 'Escape') props.onCancel();
+          if (isPlainKey(event, 'Enter')) props.onConfirm();
+          if (isPlainKey(event, 'Escape')) props.onCancel();
         }}
         className="w-full rounded border border-armory-border bg-armory-base px-1.5 py-1 text-xs text-text-primary focus:border-brand-600 focus:outline-none"
       />

@@ -9,7 +9,7 @@
 
 import { create } from 'zustand';
 import type { MenuAction } from '@shared/types';
-import { isTypingTarget } from '../../app/shell/armed-tool';
+import { isShortcut, type KeyPress } from '@renderer/lib/keys';
 import type { FitMode } from './tab-view-state';
 
 /**
@@ -61,19 +61,9 @@ export function focusPageField(): void {
   usePageFieldRequest.setState((state) => ({ seq: state.seq + 1 }));
 }
 
-export interface PageKey {
-  key: string;
-  target: EventTarget | null;
-  ctrlKey?: boolean;
-  metaKey?: boolean;
-  altKey?: boolean;
-  shiftKey?: boolean;
+export interface PageKey extends KeyPress {
   /** A panel (the page rail, a list) that used the key for itself. */
   defaultPrevented?: boolean;
-}
-
-function isPlain(event: PageKey): boolean {
-  return !(event.ctrlKey || event.metaKey || event.altKey || event.shiftKey);
 }
 
 /**
@@ -81,9 +71,8 @@ function isPlain(event: PageKey): boolean {
  * text box, a note or the on-page editor, where it keeps its ordinary meaning.
  */
 export function pageForKey(event: PageKey, pageCount: number): number | null {
-  if (pageCount < 1 || event.defaultPrevented === true || !isPlain(event)) return null;
-  if (isTypingTarget(event.target)) return null;
-  if (event.key === 'Home') return 1;
-  if (event.key === 'End') return pageCount;
+  if (pageCount < 1 || event.defaultPrevented === true) return null;
+  if (isShortcut(event, 'Home')) return 1;
+  if (isShortcut(event, 'End')) return pageCount;
   return null;
 }

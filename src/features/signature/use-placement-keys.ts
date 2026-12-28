@@ -7,13 +7,7 @@
  */
 
 import { useEffect } from 'react';
-
-const TYPING_TAGS = ['INPUT', 'TEXTAREA', 'SELECT'];
-
-function isTyping(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return TYPING_TAGS.includes(target.tagName) || target.isContentEditable;
-}
+import { isShortcut } from '@renderer/lib/keys';
 
 export function useDeleteSelectedPlacement(
   selectedId: string | null,
@@ -22,8 +16,7 @@ export function useDeleteSelectedPlacement(
   useEffect(() => {
     if (selectedId === null) return;
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Delete' && event.key !== 'Backspace') return;
-      if (isTyping(event.target)) return;
+      if (!isShortcut(event, 'Delete', 'Backspace')) return;
       event.preventDefault();
       remove(selectedId);
     };

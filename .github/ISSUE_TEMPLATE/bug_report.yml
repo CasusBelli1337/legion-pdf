@@ -25,7 +25,7 @@ body:
     attributes:
       label: Legion PDF version
       description: All tools › About Legion PDF shows it.
-      placeholder: '0.10.0'
+      placeholder: '0.10.1'
     validations:
       required: true
   - type: input

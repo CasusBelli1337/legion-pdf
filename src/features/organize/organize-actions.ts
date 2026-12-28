@@ -52,7 +52,7 @@ export async function extractPages(
   await writeTypedAnswers(docId);
   const source = useAppStore.getState().sessions.find((item) => item.id === docId)?.fileName;
   const result = await window.librarius.ops.extract(docId, { pages, removeFromSource });
-  await openNewDocuments([result.detail.docId]);
+  await openNewDocuments([result.detail.docId], docId);
   const tail = removeFromSource ? ` They were deleted from ${source ?? 'the original'}.` : '';
   return withNotes(
     `Pulled ${countOf(result.pagesOut, 'page')} into a new tab.${tail}`,
@@ -88,7 +88,7 @@ export async function splitDocument(docId: string, ranges: string[]): Promise<st
   if (!(await clearedToLeave(docId, 'split'))) return NOT_LEFT;
   await writeTypedAnswers(docId);
   const result = await window.librarius.ops.split(docId, { ranges });
-  await openNewDocuments(result.detail.partDocIds);
+  await openNewDocuments(result.detail.partDocIds, docId);
   const parts = result.detail.partDocIds.length;
   return withNotes(
     `Split into ${countOf(parts, 'document')}, each in its own tab.`,

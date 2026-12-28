@@ -40,7 +40,7 @@ function MoveButton({ move, busy }: { move: Move; busy: boolean }) {
       title={move.label}
       disabled={busy || !move.allowed}
       onClick={move.run}
-      className="rounded p-1.5 text-text-secondary transition-colors duration-150 hover:bg-armory-interactive hover:text-text-primary disabled:cursor-not-allowed disabled:text-text-muted disabled:opacity-(--opacity-disabled)"
+      className="rounded p-1.5 text-text-secondary transition-colors duration-150 hover:bg-armory-interactive hover:text-text-primary disabled:text-text-muted disabled:opacity-(--opacity-disabled)"
     >
       <Icon className="h-3.5 w-3.5" aria-hidden />
     </button>

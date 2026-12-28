@@ -40,21 +40,21 @@ export function useReceiptLifetime(holds: ReceiptHolds, undoLive: boolean): void
 }
 
 /**
- * True while a message shows and for a moment after the last one goes, so a
+ * True while a message leaves the credit no room and for a moment after, so a
  * receipt replacing a receipt never flashes the credit in between.
  */
-export function useCreditQuiet(messageShowing: boolean): boolean {
+export function useCreditQuiet(isCrowded: boolean): boolean {
   const [lingering, setLingering] = useState(false);
-  const [wasShowing, setWasShowing] = useState(messageShowing);
-  // A message just went: linger, in the same render, so the credit never paints in between.
-  if (wasShowing !== messageShowing) {
-    setWasShowing(messageShowing);
-    setLingering(!messageShowing);
+  const [wasCrowded, setWasCrowded] = useState(isCrowded);
+  // The room just came back: linger, in the same render, so the credit never paints in between.
+  if (wasCrowded !== isCrowded) {
+    setWasCrowded(isCrowded);
+    setLingering(!isCrowded);
   }
   useEffect(() => {
     if (!lingering) return;
     const timer = window.setTimeout(() => setLingering(false), CREDIT_RETURN_MS);
     return () => window.clearTimeout(timer);
   }, [lingering]);
-  return messageShowing || lingering;
+  return isCrowded || lingering;
 }

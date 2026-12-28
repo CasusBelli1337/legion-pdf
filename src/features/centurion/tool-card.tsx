@@ -76,7 +76,7 @@ function RunningLine({ progress }: { progress: ProgressEvent | null }) {
   return (
     <div className="flex items-center justify-between gap-2" aria-live="polite">
       <span className="flex items-center gap-2 text-xs text-text-primary">
-        <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-brand-500" />
+        <span data-working className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-brand-500" />
         {progress?.phase ?? RUNNING_LABEL}
       </span>
       {progress !== null && progress.total > 0 && (

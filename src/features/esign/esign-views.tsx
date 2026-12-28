@@ -38,7 +38,11 @@ export function BusyButton({ label, busyLabel, busy, disabled, onClick }: BusyBu
       className={BUTTON.primary}
     >
       {busy && (
-        <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-brand-500" aria-hidden />
+        <span
+          data-working
+          className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-brand-500"
+          aria-hidden
+        />
       )}
       {busy ? busyLabel : label}
     </button>

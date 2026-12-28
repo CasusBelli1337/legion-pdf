@@ -84,8 +84,8 @@ async function askHiddenChoice(docId: string): Promise<Asked | null> {
 
 interface Cleaned {
   receipt: ScrubReceipt;
-  /** What the drawing before and after proved: the sentence the attorney came for. */
-  conclusion: string | undefined;
+  /** The sentence the attorney came for: what drawing the pages proved, or else what was removed. */
+  conclusion: string;
   spots: SpotGroup[];
 }
 
@@ -98,7 +98,7 @@ async function scrubForProduction(docId: string, asked: Asked): Promise<Cleaned>
   const passages = detail.passages ?? [];
   return {
     receipt: { ...receipt, details: withoutPlacedLines(receipt.details, passages) },
-    conclusion: detail.proof,
+    conclusion: detail.proof ?? receipt.conclusion,
     spots: [...changedPictureSpots(detail.forced), ...uncheckedSpots(passages)],
   };
 }

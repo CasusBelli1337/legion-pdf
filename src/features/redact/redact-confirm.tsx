@@ -45,6 +45,7 @@ import {
   STILL_IN_FILE,
 } from './exit-messages';
 import type { Departure, ExitKind } from './exit-messages';
+import { isPlainKey } from '@renderer/lib/keys';
 
 interface ShellProps {
   label: string;
@@ -84,7 +85,7 @@ function Shell({ label, children }: ShellProps) {
 function useEscape(onCancel: () => void): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onCancel();
+      if (isPlainKey(event, 'Escape')) onCancel();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);

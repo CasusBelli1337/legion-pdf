@@ -13,6 +13,7 @@
  */
 
 import type { RedactionTerm } from '@shared/types';
+import { countMarks } from '@shared/redaction-count';
 import type { ViewerApi } from '@renderer/components/viewer';
 // Deep import on purpose: the redaction lane's public surface is its panel, and
 // the marks store is the seam this handshake was designed against.
@@ -60,7 +61,7 @@ export async function markSuggestedTerms(
   // Marks are keyed to a document; claiming this one first stops the panel from
   // clearing them the moment it opens.
   store.forDocument(api.docId);
-  const before = useRedactionStore.getState().marks.length;
+  const before = countMarks(useRedactionStore.getState().marks);
 
   const missing: string[] = [];
   let termsFound = 0;
@@ -75,7 +76,7 @@ export async function markSuggestedTerms(
   }
 
   const counted = {
-    marksCreated: useRedactionStore.getState().marks.length - before,
+    marksCreated: countMarks(useRedactionStore.getState().marks) - before,
     termsFound,
     termsSearched: terms.length,
     missing,

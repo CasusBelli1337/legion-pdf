@@ -5,6 +5,7 @@
  * as Send feedback, never by a road of its own.
  */
 
+import { platformWords } from '@shared/platform';
 import { ESIGN_ASKED_PRICE_USD } from '@shared/product';
 import { ESIGN_INTEREST_TOPIC } from '@shared/options-feedback';
 import type { FeedbackDraft, FeedbackSendResult } from '@shared/options-feedback';
@@ -56,7 +57,7 @@ export function interestDraft(answer: Interest): FeedbackDraft {
 export function whereItGoes(isAddressSet: boolean): string {
   const road = isAddressSet
     ? 'is sent to Legion as feedback'
-    : 'is saved with your feedback on this PC and sent to Legion once a later version can';
+    : `is saved with your feedback on ${platformWords().thisComputer} and sent to Legion once a later version can`;
   return `Your answer ${road}, with the same few facts about the program as any feedback and nothing from your documents.`;
 }
 
@@ -64,9 +65,8 @@ export function whereItGoes(isAddressSet: boolean): string {
 export function whereItWent(result: FeedbackSendResult): string {
   if (result.kind === 'sent') return `Sent to Legion as feedback #${result.number}.`;
   if (result.kind === 'waiting') {
-    return result.why === 'no-endpoint'
-      ? 'Saved with your feedback on this PC. It will be sent to Legion once a later version can.'
-      : 'Saved with your feedback on this PC. It will be sent to Legion when it can go.';
+    const when = result.why === 'no-endpoint' ? 'once a later version can' : 'when it can go';
+    return `Saved with your feedback on ${platformWords().thisComputer}. It will be sent to Legion ${when}.`;
   }
   return `Your answer was not sent. ${result.message}`;
 }

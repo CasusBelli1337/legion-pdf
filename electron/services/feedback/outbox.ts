@@ -12,6 +12,7 @@
 
 import { mkdir, readFile, rename } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { platformWords } from '@shared/platform';
 import { ESIGN_INTEREST_TOPIC } from '@shared/options-feedback';
 import type { FeedbackPayload } from '@shared/options-feedback';
 import { writeFileAtomic } from '../atomic-write';
@@ -82,7 +83,7 @@ function keptBeside(waiting: readonly WaitingPiece[], next: FeedbackPayload): Wa
 export class OutboxFullError extends Error {
   constructor() {
     super(
-      `${OUTBOX_WAITING_MAX} pieces of feedback are already waiting on this PC to be sent, so this one was not saved. Your words are still here.`
+      `${OUTBOX_WAITING_MAX} pieces of feedback are already waiting on ${platformWords().thisComputer} to be sent, so this one was not saved. Your words are still here.`
     );
   }
 }

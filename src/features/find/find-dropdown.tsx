@@ -54,7 +54,7 @@ function Row({ index, icon: Icon, title, hint, shortcut, enabled, isHot, ...on }
       onMouseEnter={() => enabled && on.onHighlight(index)}
       onClick={() => enabled && on.onChoose(index)}
       className={`flex h-11 items-center gap-2.5 rounded-md px-2 ${
-        enabled ? 'cursor-pointer' : 'cursor-not-allowed opacity-(--opacity-disabled)'
+        enabled ? 'cursor-pointer' : 'cursor-default opacity-(--opacity-disabled)'
       } ${isHot ? 'bg-armory-interactive' : ''}`}
     >
       <Icon size={16} className="shrink-0 text-brand-400" aria-hidden />

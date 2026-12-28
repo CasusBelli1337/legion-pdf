@@ -7,7 +7,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { beginDragStart, endDragStart, holdDragStart } from './drag-start';
+import { beginDragStart, endDragStart, holdDragStart, noteDragMove } from './drag-start';
 
 const PRECEDING = 2;
 const FOLLOWING = 4;
@@ -62,6 +62,9 @@ function selectionAt(
     },
     get focusOffset() {
       return state.focusOffset;
+    },
+    get isCollapsed() {
+      return state.anchorNode === state.focusNode && state.anchorOffset === state.focusOffset;
     },
     rangeCount: focusNode === null ? 0 : 1,
     collapse: vi.fn((node: Node, offset: number) => {
@@ -172,6 +175,40 @@ describe('a drag that starts just left of a line', () => {
     holdDragStart(asSelection(selection));
 
     expect(selection.setBaseAndExtent).not.toHaveBeenCalled();
+  });
+});
+
+describe('the caret the browser places for a press on empty paper', () => {
+  // In a caption it was the end of the case number: held to as the drag's other
+  // end, it lit up the whole column wherever the button came up.
+  it('is moved to the start of the line, not selected up to', () => {
+    beginDragStart(layer, press(336.8, 309.3));
+    const selection = selectionAt(below, 20);
+
+    holdDragStart(asSelection(selection));
+
+    expect(selection.setBaseAndExtent).not.toHaveBeenCalled();
+    expect(selection.collapse).toHaveBeenCalledWith(line, 0);
+  });
+
+  it('still counts as placed after a move that goes nowhere, as Windows reports them', () => {
+    beginDragStart(layer, press(336.8, 309.3));
+    noteDragMove(press(336.8, 309.3));
+    const selection = selectionAt(below, 20);
+
+    holdDragStart(asSelection(selection));
+
+    expect(selection.collapse).toHaveBeenCalledWith(line, 0);
+  });
+
+  it('is where the pointer is once the drag has moved', () => {
+    beginDragStart(layer, press(336.8, 309.3));
+    noteDragMove(press(420, 345));
+    const selection = selectionAt(below, 9);
+
+    holdDragStart(asSelection(selection));
+
+    expect(selection.setBaseAndExtent).toHaveBeenCalledWith(line, 0, below, 9);
   });
 });
 

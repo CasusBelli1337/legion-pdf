@@ -17,6 +17,20 @@ export function isWordSpan(element: unknown): element is HTMLElement {
   return span.getAttribute(SIDE_ATTRIBUTE) !== 'mark' && (span.textContent ?? '').trim() !== '';
 }
 
+/**
+ * What parts one line of the page into several: a line-number column (between
+ * the mini-pages of a condensed transcript) and a caption's ")" column.
+ */
+export function dividerBoxes(layer: HTMLElement): DOMRect[] {
+  return [...layer.querySelectorAll<HTMLElement>(`span[${ITEM_INDEX_ATTRIBUTE}]`)]
+    .filter(
+      (span) =>
+        span.getAttribute(ROLE_ATTRIBUTE) === 'line-number' ||
+        span.getAttribute(SIDE_ATTRIBUTE) === 'mark'
+    )
+    .map((span) => span.getBoundingClientRect());
+}
+
 export function wordSpans(layer: HTMLElement): HTMLElement[] {
   return [...layer.querySelectorAll<HTMLElement>(`span[${ITEM_INDEX_ATTRIBUTE}]`)].filter(
     isWordSpan

@@ -229,6 +229,20 @@ export function repeatsAhead(
   return overlappingRuns(runs, form.prefix, form.startNumber, form.startNumber + pages - 1);
 }
 
+/**
+ * Whether to offer "Continue from …" at all. Not on the document that carries
+ * the last of those numbers: pressed there it would stamp the same pages a
+ * second time. The next document gets the offer, and so does this one once the
+ * attorney changes the form (volume 2 is the second half of the same file).
+ */
+export function offersToContinue(
+  run: BatesRunKey,
+  stampedHere: BatesRunKey | undefined,
+  formChanged: boolean
+): boolean {
+  return formChanged || stampedHere === undefined || !sameRun(run, stampedHere);
+}
+
 const MONTH_DAY: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
 
 /** "today", "on Dec 11", or "on Dec 11, 2025" — never a time of day. */

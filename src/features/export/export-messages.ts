@@ -19,6 +19,16 @@ export function containingFolder(path: string): string {
   return cut <= 0 ? path : path.slice(0, cut);
 }
 
+/** The folder a chosen place means: itself for page images, the file's own for the rest. */
+export function folderOfOutput(format: ExportFormat, outputPath: string): string {
+  return exportFormatInfo(format).output === 'folder' ? outputPath : containingFolder(outputPath);
+}
+
+/** Under "Choose where to save…" once this kind of export has been made before. */
+export function lastFolderLine(folder: string): string {
+  return `Opens in “${fileNameOf(folder) || folder}”, where the last one went.`;
+}
+
 export function fileNameOf(path: string): string {
   const cut = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
   return cut < 0 ? path : path.slice(cut + 1);

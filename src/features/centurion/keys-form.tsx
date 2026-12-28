@@ -6,6 +6,7 @@
  */
 
 import { useState } from 'react';
+import { platformWords } from '@shared/platform';
 import { AI_PROVIDERS, PROVIDERS } from '@shared/centurion-models';
 import type { AiProvider, AiSettings } from '@shared/centurion-models';
 import {
@@ -20,8 +21,8 @@ import {
 } from '@renderer/components/panel';
 import { openInBrowser, removeKey, saveKey } from './centurion-setup-actions';
 
-const PROMISE =
-  'Your key is encrypted by Windows, stored on this computer, and sent only to that company.';
+const promise = (): string =>
+  `Your key is encrypted by ${platformWords().keyKeeper}, stored on this computer, and sent only to that company.`;
 
 /** The owner's note (2026-12-27): the document text leaves the computer, so say what to arrange first. */
 const SENSITIVE =
@@ -149,7 +150,7 @@ export function KeysForm({ settings, keysFor }: KeysFormProps) {
           isWanted={keysFor === provider}
         />
       ))}
-      <HelpText>{PROMISE}</HelpText>
+      <HelpText>{promise()}</HelpText>
       <HelpText>{SENSITIVE}</HelpText>
     </div>
   );

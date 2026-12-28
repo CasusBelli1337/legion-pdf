@@ -10,6 +10,7 @@ import {
   describeRunEnd,
   forgetPrefix,
   furthestRun,
+  offersToContinue,
   overlappingRuns,
   parseBatesHistory,
   parseBatesTag,
@@ -92,6 +93,17 @@ describe('the continue offer', () => {
 
   it('stands down when the form already continues the run', () => {
     expect(continueOffer([run()], form({ startNumber: 4513, padWidth: 6 }))?.isCurrent).toBe(true);
+  });
+});
+
+describe('when to offer to continue', () => {
+  it.each([
+    ['on another document', undefined, false, true],
+    ['on the document just stamped', run(), false, false],
+    ['on that document once the form changes', run(), true, true],
+    ['on a document stamped with an earlier run', run({ first: 1, last: 40 }), false, true],
+  ])('%s', (_where, stampedHere, formChanged, offered) => {
+    expect(offersToContinue(run(), stampedHere, formChanged)).toBe(offered);
   });
 });
 

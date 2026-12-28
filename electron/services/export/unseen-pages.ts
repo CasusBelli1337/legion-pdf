@@ -16,6 +16,7 @@ import { bookOf } from '@core/ops/scrub-render-book';
 import { unseenGlyphs } from '@core/ops/scrub-text-unseen';
 import type { PageLayout, PdfRect } from '@shared/types';
 import type { UnseenPage } from '@shared/unseen-text';
+import { asUnseenPage, unreadablePage } from './unseen-reader';
 
 export interface UnseenPages {
   boxesOn(page: number): readonly PdfRect[];
@@ -34,22 +35,12 @@ export async function unseenPagesOf(bytes: Uint8Array): Promise<UnseenPage[]> {
   try {
     // What a Remove hidden information look drew of these same bytes this session is used here too.
     const found = await unseenGlyphs(await loadPdf(bytes, 'document'), bookOf(bytes));
-    return found.map(({ page, boxes, unreadable, doubtful }) => ({
-      page,
-      boxes,
-      unreadable,
-      doubtful,
-    }));
+    return found.map(asUnseenPage);
   } catch {
     const count = await loadPdf(bytes)
       .then((document) => document.getPageCount())
       .catch(() => 0);
-    return Array.from({ length: count }, (_value, index) => ({
-      page: index + 1,
-      boxes: [],
-      unreadable: true,
-      doubtful: [],
-    }));
+    return Array.from({ length: count }, (_value, index) => unreadablePage(index + 1));
   }
 }
 

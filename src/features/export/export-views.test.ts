@@ -21,13 +21,25 @@ const controller = {
 } as unknown as ExportController;
 
 describe('the export pane’s action bar', () => {
+  it('says where the dialog will open once this kind of export has been made', () => {
+    const lastFolder = 'C:\\Matters\\Ashford\\Exhibits';
+    const html = renderToStaticMarkup(
+      createElement(Destination, { summary: null, lastFolder, onChoose: () => undefined })
+    );
+    expect(html).toContain('Opens in “Exhibits”, where the last one went.');
+  });
+
   it('asks where to save until a place is chosen, then names it with a way to change it', () => {
     const ask = renderToStaticMarkup(
-      createElement(Destination, { summary: null, onChoose: () => undefined })
+      createElement(Destination, { lastFolder: null, summary: null, onChoose: () => undefined })
     );
     expect(ask).toContain('Choose where to save…');
     const chosen = renderToStaticMarkup(
-      createElement(Destination, { summary: 'Saves as /out/M.docx', onChoose: () => undefined })
+      createElement(Destination, {
+        lastFolder: null,
+        summary: 'Saves as /out/M.docx',
+        onChoose: () => undefined,
+      })
     );
     expect(chosen).toContain('Saves as /out/M.docx');
     expect(chosen).toContain('Change…');

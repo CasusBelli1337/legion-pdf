@@ -27,7 +27,7 @@ function ModelRow({ model, isCurrent, disabled, onPick }: ModelRowProps) {
       aria-pressed={isCurrent}
       onClick={onPick}
       // Muted, not dimmed: the notes are there to be read before a key is bought.
-      className={`flex w-full items-start gap-2 rounded-md px-2 py-1 text-left text-text-primary transition-colors duration-150 hover:bg-armory-interactive disabled:cursor-not-allowed disabled:text-text-muted disabled:hover:bg-transparent ${
+      className={`flex w-full items-start gap-2 rounded-md px-2 py-1 text-left text-text-primary transition-colors duration-150 hover:bg-armory-interactive disabled:text-text-muted disabled:hover:bg-transparent ${
         isCurrent ? 'bg-armory-interactive' : ''
       }`}
     >

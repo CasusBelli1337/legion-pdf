@@ -63,6 +63,8 @@ describe('a placed signature while its panel is shut', () => {
     expect(html).toContain('left:100px;top:240px;width:180px;height:60px');
     expect(html).toContain('outline-dashed');
     expect(html.match(/Placed – not saved yet/g)).toHaveLength(1);
+    // Off the paper, where it cannot hide words.
+    expect(html).toMatch(/<span class="absolute bottom-full [^"]*">Placed – not saved yet/);
   });
 
   it('has no handles and is never in the way of a click', () => {
@@ -82,6 +84,7 @@ describe('a placed e-signature field while its panel is shut', () => {
     expect(html.match(/border-dashed/g)).toHaveLength(1);
     expect(html).toContain('Dana Whitlock');
     expect(html.match(/E-signature fields – not sent yet/g)).toHaveLength(1);
+    expect(html).toMatch(/<span class="absolute bottom-full right-0 [^"]*">E-signature fields/);
     expect(html).not.toMatch(/pointer-events-auto|role="slider"|<button|cursor-move/);
   });
 

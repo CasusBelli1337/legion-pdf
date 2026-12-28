@@ -165,9 +165,17 @@ describe('the plain-error table', () => {
     expect(plainFailure(typeError, { parsing: true })?.kind).toBe('damaged');
   });
 
+  it('sends an export to its own Change…, never to Save As', () => {
+    const missing = plainSentence('notFound', { filePath: EXHIBIT, action: 'export' });
+    expect(missing).toContain('Use Change… to choose another folder.');
+    for (const { kind } of PLAIN_ERRORS) {
+      expect(plainSentence(kind, { action: 'export' }), kind).not.toContain('Save As');
+    }
+  });
+
   it('never reads one of its own sentences as a new failure', () => {
     for (const rule of PLAIN_ERRORS) {
-      for (const action of ['open', 'save'] as const) {
+      for (const action of ['open', 'save', 'export'] as const) {
         const sentence = plainSentence(rule.kind, { filePath: EXHIBIT, action });
         expect(plainFailure(new Error(sentence)), sentence).toBeNull();
         expect(plainFailure(viaIpc('file:save', `Error: ${sentence}`)), sentence).toBeNull();
@@ -177,7 +185,7 @@ describe('the plain-error table', () => {
 
   it('writes every sentence in house style: a full stop, no em dash, no codes', () => {
     for (const rule of PLAIN_ERRORS) {
-      for (const action of ['open', 'save'] as const) {
+      for (const action of ['open', 'save', 'export'] as const) {
         const sentence = plainSentence(rule.kind, { action });
         expect(sentence).toMatch(/\.$/);
         expect(sentence).not.toMatch(/\bE[A-Z]{2,}\b|ERR_|—/);

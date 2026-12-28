@@ -43,17 +43,22 @@ export function toTextItems(items: readonly unknown[]): TextItemLike[] {
 }
 
 /**
- * The glyphs nobody can see, page by page, asked of main once per document
- * (R3-H2): Copy leaves text on them out, the same rule the exports use. A main
- * that cannot answer leaves Copy as it was.
+ * The glyphs nobody can see on a page, asked of main once per page (R3-H2):
+ * Copy leaves text on them out, the same rule the exports use. Page by page,
+ * because waiting for the whole of a 500-page file left the first page's line
+ * numbers selectable for its first four seconds. A main that cannot answer
+ * leaves Copy as it was.
  */
-function unseenLoader(docId: string): () => Promise<Map<number, PdfRect[]>> {
-  let pending: Promise<Map<number, PdfRect[]>> | null = null;
-  return () => {
-    pending ??= Promise.resolve()
-      .then(() => window.librarius.ops.unseenText(docId))
-      .then((pages) => new Map(pages.map((page) => [page.page, page.boxes])))
-      .catch(() => new Map());
+function unseenLoader(docId: string): (page: number) => Promise<readonly PdfRect[]> {
+  const asked = new Map<number, Promise<readonly PdfRect[]>>();
+  return (page) => {
+    const known = asked.get(page);
+    if (known !== undefined) return known;
+    const pending = Promise.resolve()
+      .then(() => window.librarius.ops.unseenText(docId, [page]))
+      .then((pages) => pages.find((each) => each.page === page)?.boxes ?? [])
+      .catch(() => []);
+    asked.set(page, pending);
     return pending;
   };
 }
@@ -75,7 +80,7 @@ export function createPdfjsSource(
   docId: string,
   loadPlacer?: PageItemSource['loadPlacer']
 ): PageItemSource {
-  const unseenPages = unseenLoader(docId);
+  const unseenOn = unseenLoader(docId);
   return {
     docId,
     pageCount: document.numPages,
@@ -85,10 +90,7 @@ export function createPdfjsSource(
       const viewport = pdfPage.getViewport({ scale: 1 });
       const content = await pdfPage.getTextContent();
       const origin = originOf(pdfPage.view);
-      const items = withoutUnseen(
-        toTextItems(content.items),
-        (await unseenPages()).get(page) ?? []
-      );
+      const items = withoutUnseen(toTextItems(content.items), await unseenOn(page));
       return {
         page,
         // The classifier measures from the page's corner; a box that starts elsewhere is moved to it.

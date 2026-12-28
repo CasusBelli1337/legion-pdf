@@ -6,9 +6,10 @@
  *
  * Two columns when there is room, one when there is not: the layout follows
  * the width of the centre itself (a container query), so an open tools pane
- * narrows it the same way a small window does. On a large monitor it grows a
- * little (`.home-scale`), the recent files take the added width in two columns,
- * and it stops at a width the eye can still cross.
+ * narrows it the same way a small window does. On a large monitor it is laid
+ * out for the whole window, not floated in the middle of it: it starts near the
+ * top, the recent files are a list that runs the full height with the folder
+ * beside each name, and everything grows a little (`.home-scale`).
  */
 
 import { AlertCircle } from 'lucide-react';
@@ -89,9 +90,9 @@ export function HomeScreen() {
 
   return (
     <div className="@container h-full w-full overflow-y-auto">
-      <div className="home-scale mx-auto flex min-h-full w-full max-w-5xl flex-col justify-center gap-6 px-6 py-8 @3xl:px-10 @min-[94rem]:max-w-[92rem]">
+      <div className="home-scale mx-auto flex min-h-full w-full max-w-5xl flex-col justify-center gap-6 px-6 py-8 @3xl:px-10 @min-[94rem]:max-w-[104rem] @min-[94rem]:justify-start @min-[94rem]:py-14">
         {error !== null && <OpenProblem message={error} />}
-        <div className="grid gap-8 @3xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] @3xl:gap-10 @min-[94rem]:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] @min-[94rem]:gap-14">
+        <div className="grid gap-8 @3xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] @3xl:gap-10 @min-[94rem]:flex-1 @min-[94rem]:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] @min-[94rem]:gap-14">
           <div className="flex flex-col gap-8">
             <section aria-label="Start">
               <SectionHeading>Start</SectionHeading>

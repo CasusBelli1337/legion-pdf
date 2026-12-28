@@ -21,7 +21,7 @@ import { FooterMessage, FooterStrip } from './footer-message';
 import { shownMessage, type ShownMessage } from './footer-message-state';
 import { LegionCredit } from './legion-credit';
 import type { ReceiptHolds } from './footer-timing';
-import { useCreditQuiet, useReceiptLifetime } from './use-footer-timing';
+import { useReceiptLifetime } from './use-footer-timing';
 import { UpdateBadge } from '../../features/update';
 
 function saveField(dirty: boolean, unplaced: number): string {
@@ -162,7 +162,6 @@ export function StatusFooter() {
   const session = useActiveSession();
   const currentPage = useAppStore((state) => state.currentPage);
   const zoom = useAppStore((state) => state.zoom);
-  const busy = useAppStore((state) => state.busy);
   // Scoped, not raw: a receipt from one document must never be read as this
   // one's (F-6).
   const error = useScopedError();
@@ -171,7 +170,6 @@ export function StatusFooter() {
   const unplaced = useLiveSignatureCount(session?.id ?? null);
   const message = useOpenMessage(notice, error);
   const fields = fieldsFor(session, currentPage, zoom, unsaved, unplaced);
-  const creditQuiet = useCreditQuiet(notice !== null || error !== null || busy !== null);
 
   return (
     <footer className="flex shrink-0 flex-col border-t border-armory-border bg-armory-surface">
@@ -184,7 +182,7 @@ export function StatusFooter() {
         <ArmedToolHint />
         {notice !== null && <ReceiptLine text={notice} message={message} />}
         {error !== null && <ErrorLine text={error} message={message} />}
-        <LegionCredit quiet={creditQuiet} />
+        <LegionCredit />
         {/* Its place is kept while there is no update, so nothing slides when the triangle comes or goes. */}
         <span className="flex h-5 w-6 shrink-0 items-center justify-end">
           <UpdateBadge />

@@ -13,6 +13,7 @@
 
 import type { PageMove, RedactionBox } from '@shared/types';
 import { countOf } from '@shared/plural';
+import { countMarks } from '@shared/redaction-count';
 
 export interface FollowedMarks {
   marks: RedactionBox[];
@@ -50,13 +51,14 @@ export function removedWithPagesNote(count: number): string {
 
 export function followMarks(marks: readonly RedactionBox[], move: PageMove): FollowedMarks {
   if (marks.length === 0) return { marks: [], note: null };
-  if ('unknown' in move) return { marks: [], note: unfollowedNote(marks.length) };
+  if ('unknown' in move) return { marks: [], note: unfollowedNote(countMarks(marks)) };
   const kept: RedactionBox[] = [];
+  const gone: RedactionBox[] = [];
   for (const mark of marks) {
     const page = move.map[mark.page - 1];
     // `undefined` is a page the map does not cover: treated as gone, never guessed at.
-    if (page !== null && page !== undefined) kept.push(moved(mark, page));
+    if (page === null || page === undefined) gone.push(mark);
+    else kept.push(moved(mark, page));
   }
-  const removed = marks.length - kept.length;
-  return { marks: kept, note: removed === 0 ? null : removedWithPagesNote(removed) };
+  return { marks: kept, note: gone.length === 0 ? null : removedWithPagesNote(countMarks(gone)) };
 }

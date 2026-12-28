@@ -4,16 +4,11 @@
  * them, Enter is still "next", and Escape closes.
  */
 
+import type { KeyPress } from '@renderer/lib/keys';
+
 export type FindKeyAction = 'search' | 'next' | 'previous' | 'close' | null;
 
-export interface FindKey {
-  key: string;
-  /** A modified arrow is the OS's business (word jump, selection), not ours. */
-  ctrlKey?: boolean;
-  metaKey?: boolean;
-  altKey?: boolean;
-  shiftKey?: boolean;
-}
+export type FindKey = KeyPress;
 
 /** Keys that only mean something once there are hits to walk. */
 const WHEN_FOUND: Record<string, FindKeyAction> = {
@@ -21,6 +16,7 @@ const WHEN_FOUND: Record<string, FindKeyAction> = {
   ArrowUp: 'previous',
 };
 
+/** A modified arrow is the system's business (word jump, selection), not ours. */
 export function isModified(event: FindKey): boolean {
   return event.ctrlKey === true || event.metaKey === true || event.altKey === true;
 }

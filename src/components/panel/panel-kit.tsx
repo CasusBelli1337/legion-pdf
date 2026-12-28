@@ -132,7 +132,7 @@ interface CheckRowProps {
 /** A checkbox (or radio button) with its words beside it and an optional quiet line under. */
 export function CheckRow({ label, hint, checked, disabled, radio, onChange }: CheckRowProps) {
   return (
-    <label className="flex cursor-pointer items-start gap-2 has-disabled:cursor-not-allowed">
+    <label className="flex cursor-pointer items-start gap-2">
       <input
         type={radio === undefined ? 'checkbox' : 'radio'}
         name={radio?.name}

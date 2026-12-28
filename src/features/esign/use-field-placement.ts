@@ -12,6 +12,7 @@ import type { PageSize, PdfPoint, PdfRect } from '@shared/types';
 import type { ViewerApi } from '@renderer/components/viewer';
 import { rectAt } from './field-geometry';
 import { useEsignStore } from './request-store';
+import { isShortcut } from '@renderer/lib/keys';
 
 /** Keeps a field's box entirely on its page, shrinking it only if it must. */
 export function clampToPage(rect: PdfRect, size: PageSize): PdfRect {
@@ -65,7 +66,7 @@ export function useEscapeDisarms(armed: boolean): void {
   useEffect(() => {
     if (!armed) return;
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape') return;
+      if (!isShortcut(event, 'Escape')) return;
       useEsignStore.getState().setPlacing(null);
     };
     window.addEventListener('keydown', onKeyDown);

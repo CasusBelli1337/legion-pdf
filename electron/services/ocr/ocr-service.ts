@@ -21,7 +21,13 @@ import type {
 import { pagesLeftOutMessage } from '@shared/size-limits';
 import { detectTextLayer, writeTextLayer } from '@core/ocr';
 import type { OcrPageWords, PixelBox } from '@core/ocr';
-import { tooLargeToFinish, tooLargeToStart } from '@shared/ocr-memory';
+import {
+  WAITING_FOR_MEMORY,
+  tooLargeToFinish,
+  tooLargeToStart,
+  waitingForMemory,
+} from '@shared/ocr-memory';
+import type { MemoryHeldBy } from '@shared/ocr-memory';
 import type { TesseractLocation } from './tesseract-binary';
 import type { TesseractRunRequest } from './tesseract-cli';
 import { runTesseractHocr } from './tesseract-cli';
@@ -29,6 +35,7 @@ import { checkedDpi, checkedLanguage, installedLanguages, listedLanguages } from
 import { KeptPages } from './kept-pages';
 import type { ReadPages } from './kept-pages';
 import { ShortOfMemoryError, shortageFor } from './memory-gate';
+import type { HeldMemory } from './memory-gate';
 import { throwIfCancelled } from './pool';
 import { readPages } from './read-pages';
 import type { MachineFacts } from './worker-plan';
@@ -64,6 +71,8 @@ export interface OcrServiceDeps {
   keepClear?: (page: number) => readonly PixelBox[];
   /** True for an open document: pages read by a run that stopped are used by the next one. */
   keepsPages?: boolean;
+  /** What the rest of the app holds, for a run that finds too little free; nothing when absent. */
+  heldMemory?: HeldMemory;
   /** Time between two looks at the machine; injectable for tests. */
   measureEveryMs?: number;
 }
@@ -186,12 +195,17 @@ export class OcrService {
     const total = options.pages.length;
     const read: ReadPages = kept ? this.kept.of(bytes, options) : new Map();
     const scan = { fileBytes: bytes.byteLength, pages: total };
-    const gate = { measureMachine, lookAgainMs, signal };
+    const gate = {
+      ...{ measureMachine, lookAgainMs, signal, held: this.deps.heldMemory },
+      onWait: (heldBy: MemoryHeldBy) =>
+        this.report(docId, WAITING_FOR_MEMORY, 0, 0, waitingForMemory(heldBy)),
+    };
     const isRead = (): boolean => options.pages.every((page) => read.has(page));
 
     if (!isRead()) {
       const shortage = await shortageFor(scan, gate);
       if (shortage !== null) throw new ShortOfMemoryError(tooLargeToStart(shortage));
+      throwIfCancelled(signal);
     }
     const recognized = await this.recognize(docId, options, read, signal);
     const shortage = await shortageFor(scan, gate);

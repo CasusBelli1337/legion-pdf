@@ -52,7 +52,7 @@ function ActionButton({ action }: { action: PanelAction }) {
       disabled={action.disabled}
       title={action.hint}
       onClick={action.run}
-      className={`${FIT_ITEM[2]} flex min-h-8 items-center gap-1.5 rounded-md border border-armory-border bg-armory-elevated px-2 py-1 text-left text-ui transition-colors duration-150 disabled:cursor-not-allowed font-medium disabled:opacity-(--opacity-disabled) ${
+      className={`${FIT_ITEM[2]} flex min-h-8 items-center gap-1.5 rounded-md border border-armory-border bg-armory-elevated px-2 py-1 text-left text-ui transition-colors duration-150 font-medium disabled:opacity-(--opacity-disabled) ${
         action.danger === true
           ? 'text-text-secondary hover:border-danger hover:text-danger'
           : 'text-text-secondary hover:border-armory-border-strong hover:text-text-primary'

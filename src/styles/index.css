@@ -95,6 +95,21 @@
   }
 }
 
+/* A button that is off is not an error: the red "not allowed" circle over Apply
+   at the moment it succeeds reads as one. It keeps the plain pointer, and while
+   something is under way – a progress bar on screen, or anything marked
+   data-working – the pointer says that instead. Unlayered, so no control's own
+   cursor utility outranks it. */
+:is(button, input, select, textarea):disabled,
+label:has(:disabled) {
+  cursor: default;
+}
+
+:root:has(:is([role='progressbar'], [data-working]))
+  :is(:is(button, input, select, textarea):disabled, label:has(:disabled)) {
+  cursor: progress;
+}
+
 /* Unlayered, so it outranks each slider's own accent utility: the browser
    draws the empty part of the track to contrast with this colour (tokens.css). */
 input[type='range'] {
@@ -122,6 +137,12 @@ input[type='range'] {
 
   .tooltip-enter {
     animation: fade-in 150ms ease-out;
+  }
+
+  /* A page not drawn yet: a blank sheet first, and the moving mark only when
+     the drawing takes long enough to be noticed. */
+  .page-wait {
+    animation: fade-in 150ms ease-out 150ms both;
   }
 
   /* A job with no count to show (writing the file): a band that moves along

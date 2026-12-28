@@ -9,9 +9,9 @@ signatures.
 
 ## Download and install
 
-1. Download `LegionPDF-0.10.0-Setup.exe` from the
-   [latest release](https://github.com/CasusBelli1337/legion-pdf/releases/latest). It runs on
-   Windows 10 or 11, 64-bit (tested on Windows 11).
+1. Download
+   [LegionPDF-Setup.exe](https://github.com/CasusBelli1337/legion-pdf/releases/latest/download/LegionPDF-Setup.exe),
+   the newest version. It runs on Windows 10 or 11, 64-bit (tested on Windows 11).
 2. Save your work and close Legion PDF before you run this installer.
 3. Open it. Windows may show a blue screen: **"Windows protected your PC"**. This happens
    because the publisher's signature is new and has not yet built a reputation with Microsoft.
@@ -26,7 +26,7 @@ bottom-right corner. Click it to read what changed, then choose **Update now** o
 Nothing downloads or installs until you say so, and it never restarts over unsaved work. An update
 is installed only if it carries the same publisher's signature.
 
-**Coming from 0.7.0?** Save your work, close Legion PDF, and run the 0.10.0 installer over it
+**Coming from 0.7.0?** Save your work, close Legion PDF, and run the installer over it
 once. Your settings, recent files and saved signatures carry over. Please read the
 [note about 0.7.0](docs/releases/advisory-0.7.0.md) if you redacted, deleted pages from or
 removed hidden data from a file with it.

@@ -84,13 +84,14 @@ async function findingsFor(outcome: Outcome, request: ApplyRequest): Promise<Red
 async function acceptOrDiscard(
   outcome: Outcome,
   request: ApplyRequest,
+  sourceId: string,
   resultDocId: string | null
 ): Promise<void> {
   const findings = await findingsFor(outcome, request);
 
   if (isClean(findings)) {
     if (resultDocId !== null) {
-      await openRedactedDocument(resultDocId, outcome.bytes, request.boxes);
+      await openRedactedDocument(resultDocId, outcome.bytes, request.boxes, sourceId);
     }
     return;
   }
@@ -130,7 +131,8 @@ export async function applyRedaction(
     // belonging to it or the receipt would be dropped on the way in.
     const resultDocId = result.detail.docId ?? null;
     if (resultDocId !== null) useRedactionStore.getState().noteResultDocument(resultDocId);
-    await acceptOrDiscard({ bytes: result.bytes, receipt: result.detail }, request, resultDocId);
+    const outcome = { bytes: result.bytes, receipt: result.detail };
+    await acceptOrDiscard(outcome, request, docId, resultDocId);
     useRedactionStore.getState().finishRun(result.detail, docId);
     if (resultDocId !== null) noteWhatStayedBehind(docId, resultDocId);
     return resultDocId === null ? NOT_APPLIED : { kind: 'applied', redactedId: resultDocId };

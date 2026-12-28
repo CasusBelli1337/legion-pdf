@@ -23,7 +23,7 @@ import {
   RunControls,
   ScanPictures,
 } from './export-views';
-import { useExport } from './use-export';
+import { lastFolderFor, useExport } from './use-export';
 import type { ExportController } from './use-export';
 import { useExportPlan } from './use-export-plan';
 
@@ -57,6 +57,7 @@ function ExportActions({ controller, pages, ready, label }: ExportActionsProps) 
     <>
       <Destination
         summary={outputPath === null ? null : destinationSummary(format, outputPath)}
+        lastFolder={lastFolderFor(format)}
         onChoose={() => controller.choose()}
       />
       <RunControls controller={controller} pages={pages} disabled={!ready} label={label} />

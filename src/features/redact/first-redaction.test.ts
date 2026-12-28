@@ -42,13 +42,18 @@ describe('where the redacted copy opens', () => {
       expect(readTabView('copy-1')).toMatchObject({ page: 2, current: 2 });
       expect(readTabView('copy-1').offset).toBeCloseTo(0.5 - 0.2);
     });
-    await openRedactedDocument('copy-1', new Uint8Array([1]), [box(5, 700), box(2, 384)]);
-    expect(openNewDocuments).toHaveBeenCalledWith(['copy-1']);
+    await openRedactedDocument(
+      'copy-1',
+      new Uint8Array([1]),
+      [box(5, 700), box(2, 384)],
+      'original'
+    );
+    expect(openNewDocuments).toHaveBeenCalledWith(['copy-1'], 'original');
   });
 
   it('opens at the top of that page when the page cannot be measured', async () => {
     loadDocument.mockRejectedValueOnce(new Error('unreadable'));
-    await openRedactedDocument('copy-2', new Uint8Array([1]), [box(4, 50)]);
+    await openRedactedDocument('copy-2', new Uint8Array([1]), [box(4, 50)], 'original');
     expect(readTabView('copy-2')).toMatchObject({ page: 4, offset: 0, current: 4 });
   });
 });

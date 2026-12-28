@@ -103,12 +103,16 @@ type Change = (patch: Partial<BatesForm>) => void;
 
 /** Where this prefix's last production ended, and whether these numbers repeat it. */
 function HistoryNotes({
+  docId,
   form,
+  formChanged,
   pages,
   justStamped,
   onChange,
 }: {
+  docId: string;
   form: BatesForm;
+  formChanged: boolean;
   pages: number;
   justStamped: boolean;
   onChange: Change;
@@ -121,6 +125,8 @@ function HistoryNotes({
         runs={history.runs}
         form={form}
         now={now}
+        stampedHere={history.stampedOn[docId]}
+        formChanged={formChanged}
         onTake={onChange}
         onForget={history.forget}
       />
@@ -155,7 +161,9 @@ async function stampAndRecord(
   const result = await window.librarius.stamp.bates(session.id, toBatesOptions(form, pages));
   const applied = result.detail.batesApplied.length;
   if (applied > 0) {
-    useBatesHistory.getState().record(runFromForm(form, applied, session.fileName, new Date()));
+    useBatesHistory
+      .getState()
+      .record(runFromForm(form, applied, session.fileName, new Date()), session.id);
   }
   return batesReceipt(result.detail.batesApplied);
 }
@@ -176,15 +184,30 @@ async function applyBates(
   });
 }
 
+/** The form, and what has happened to it since the numbers last went on the page. */
+function useBatesForm(docId: string) {
+  const [form, setForm] = useState<BatesForm>(startingBatesForm);
+  const [formChanged, setFormChanged] = useState(false);
+  const [previewShown, setPreviewShown] = usePreviewShown(docId);
+  // The prefix, corner, and size an attorney sets are the ones he wants on the
+  // next production too — remembered whatever changed them.
+  useEffect(() => rememberBates(form), [form]);
+  const change: Change = (patch) => {
+    setForm((current) => ({ ...current, ...patch }));
+    setFormChanged(true);
+    setPreviewShown(true);
+  };
+  const markApplied = (): void => {
+    setFormChanged(false);
+    setPreviewShown(false);
+  };
+  return { form, change, formChanged, previewShown, markApplied };
+}
+
 function BatesBody({ session }: { session: DocumentSession }) {
   const api = useViewerApi();
   const runner = useStampRunner(session.id);
-  const [form, setForm] = useState<BatesForm>(startingBatesForm);
-  const [previewShown, setPreviewShown] = usePreviewShown(session.id);
-  const change: Change = (patch) => {
-    setForm((current) => ({ ...current, ...patch }));
-    setPreviewShown(true);
-  };
+  const { form, change, formChanged, previewShown, markApplied } = useBatesForm(session.id);
 
   const range = parsePageRange(form.range, session.pageCount);
   const preview = previewBates(form, range.pages);
@@ -192,17 +215,13 @@ function BatesBody({ session }: { session: DocumentSession }) {
   // From the moment the run starts, so the warning cannot flash before the receipt lands.
   const justStamped = runner.busy !== null || (!previewShown && runner.receipt !== null);
 
-  // The prefix, corner, and size an attorney sets are the ones he wants on the
-  // next production too — remembered whatever changed them.
-  useEffect(() => rememberBates(form), [form]);
   useMarkOverlay(
     api,
     OVERLAY_ID,
     useBatesOverlay(form, range.pages, blocked !== null || !previewShown)
   );
 
-  const apply = (): void =>
-    void applyBates(runner, session, form, range.pages, () => setPreviewShown(false));
+  const apply = (): void => void applyBates(runner, session, form, range.pages, markApplied);
 
   return (
     <PanelBody actions={<BatesActions {...{ runner, blocked, justStamped }} onApply={apply} />}>
@@ -221,7 +240,9 @@ function BatesBody({ session }: { session: DocumentSession }) {
         history={
           blocked === null && (
             <HistoryNotes
+              docId={session.id}
               form={form}
+              formChanged={formChanged}
               pages={range.pages.length}
               justStamped={justStamped}
               onChange={change}

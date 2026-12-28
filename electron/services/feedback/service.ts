@@ -13,6 +13,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
+import { platformWords } from '@shared/platform';
 import type {
   FeedbackContext,
   FeedbackDraft,
@@ -190,5 +191,5 @@ export class FeedbackService {
 function notSavedWords(error: unknown): string {
   if (error instanceof OutboxFullError) return error.message;
   const why = error instanceof Error ? error.message : String(error);
-  return `Your feedback could not be saved on this PC (${why}), so it was not sent. Your words are still here.`;
+  return `Your feedback could not be saved on ${platformWords().thisComputer} (${why}), so it was not sent. Your words are still here.`;
 }

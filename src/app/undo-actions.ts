@@ -13,6 +13,7 @@ import type { UndoResult, UndoState } from '@shared/types';
 import { describeFailure } from '@renderer/lib/describe-error';
 import { whileChanging } from './document-work';
 import { useAppStore } from './store';
+import { isTextEntry } from '@renderer/lib/keys';
 
 type Step = 'undo' | 'redo';
 
@@ -43,8 +44,6 @@ const FAILED: Record<Step, string> = {
   redo: 'Could not redo that change:',
 };
 
-const TEXT_ENTRY_TAGS = new Set(['INPUT', 'TEXTAREA']);
-
 /**
  * Ctrl+Z inside a text box still means "undo what I just typed". The Edit-menu
  * accelerator fires whatever has focus, so the keystroke is handed back to the
@@ -53,10 +52,7 @@ const TEXT_ENTRY_TAGS = new Set(['INPUT', 'TEXTAREA']);
  */
 function typingWasSteppedInstead(step: Step): boolean {
   const element = globalThis.document?.activeElement ?? null;
-  if (element === null) return false;
-  const isTextEntry =
-    TEXT_ENTRY_TAGS.has(element.tagName) || element.getAttribute('contenteditable') === 'true';
-  if (!isTextEntry) return false;
+  if (!isTextEntry(element)) return false;
   globalThis.document.execCommand(step);
   return true;
 }

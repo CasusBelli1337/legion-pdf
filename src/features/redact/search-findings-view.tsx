@@ -18,7 +18,7 @@ interface SearchFindingsViewProps {
 const QUIET_BUTTON =
   'rounded-md border border-armory-border-strong px-2 py-1 text-xs text-text-secondary ' +
   'transition-colors duration-150 hover:bg-armory-interactive hover:text-text-primary ' +
-  'disabled:cursor-not-allowed disabled:text-text-muted';
+  'disabled:text-text-muted';
 
 function RelatedList({ findings, disabled, onMark, onShow }: SearchFindingsViewProps) {
   const { related } = findings;

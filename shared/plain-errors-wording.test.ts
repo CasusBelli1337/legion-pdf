@@ -13,7 +13,7 @@ const NAME = 'Exhibit 4 – Lease.pdf';
 const MOST_WORDS = 25;
 
 const SENTENCES = PLAIN_ERRORS.flatMap((rule) =>
-  (['open', 'save'] as const).map((action) => ({
+  (['open', 'save', 'export'] as const).map((action) => ({
     label: `${rule.kind} (${action})`,
     text: plainSentence(rule.kind, { filePath: SAMPLE, action }),
   }))

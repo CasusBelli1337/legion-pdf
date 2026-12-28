@@ -5,6 +5,7 @@
 #
 # usage: scripts/release-github.sh release/vm-<stamp> <notes.md> [release/mac-<stamp>]
 #   the folder scripts/build-win-vm.sh wrote (Setup.exe, .blockmap, latest.yml, commit.txt);
+#   Setup.exe also goes up a second time as LegionPDF-Setup.exe, the name the download page links to;
 #   notes.md: the release notes. Their first lines are what the update popover shows.
 #   the Mac folder: what scripts/build-mac.sh wrote and scripts/mac-hosted-check.sh passed. Both
 #   systems go out in ONE release: every copy reads only the newest release, so one that carries a
@@ -46,5 +47,21 @@ elif gh release view --repo CasusBelli1337/legion-pdf --json assets -q '.assets[
   echo "the newest release has a Mac version and this one does not: Mac copies could no longer check for updates"
   exit 1
 fi
+# The download page links to a name that never changes. latest.yml and the blockmap keep naming
+# the versioned file, which is the one the updater reads.
+FIXED=$DIR/LegionPDF-Setup.exe
+cp -f "$SETUP" "$FIXED"
+hash_of() { sha256sum "$1" | cut -d' ' -f1; }
+SETUP_HASH=$(hash_of "$SETUP")
+[ "$(hash_of "$FIXED")" = "$SETUP_HASH" ] ||
+  { echo "$FIXED is not the same bytes as $SETUP: nothing was published"; exit 1; }
 gh release create "v$VERSION" --repo CasusBelli1337/legion-pdf --target "$(cat "$DIR/commit.txt")" \
-  --title "Legion PDF $VERSION" --notes-file "$NOTES" "$SETUP" "$SETUP.blockmap" "$DIR/latest.yml" "${MAC_FILES[@]}"
+  --title "Legion PDF $VERSION" --notes-file "$NOTES" "$SETUP" "$SETUP.blockmap" "$DIR/latest.yml" "$FIXED" "${MAC_FILES[@]}"
+
+# What GitHub now holds, by GitHub's own hash: every file sent, each with the bytes on this disk.
+PUBLISHED=$(gh api "repos/CasusBelli1337/legion-pdf/releases/tags/v$VERSION" -q '.assets[] | .digest + " " + .name')
+for file in "$SETUP" "$SETUP.blockmap" "$DIR/latest.yml" "$FIXED" "${MAC_FILES[@]}"; do
+  grep -qxF "sha256:$(hash_of "$file") $(basename "$file")" <<<"$PUBLISHED" ||
+    { echo "PUBLISHED, BUT WRONG: $(basename "$file") on the release is missing or not the file sent"; exit 1; }
+done
+echo "published v$VERSION: every file on the release matches the one sent"

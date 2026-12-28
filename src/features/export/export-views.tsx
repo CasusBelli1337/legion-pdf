@@ -29,6 +29,7 @@ import {
   SCAN_PICTURE_HINTS,
   SCAN_PICTURE_OPTIONS,
   extraNotes,
+  lastFolderLine,
   receiptText,
   showInFolderTarget,
 } from './export-messages';
@@ -157,13 +158,24 @@ export function PictureSettings({ form, update }: SettingsProps) {
 interface DestinationProps {
   /** Null until a place is chosen. */
   summary: string | null;
+  /** The folder this kind of export went to last, or null the first time. */
+  lastFolder: string | null;
   onChoose(): void;
 }
 
 /** The step that turns Export on; once taken, the place chosen and a way to change it. */
-export function Destination({ summary, onChoose }: DestinationProps) {
+export function Destination({ summary, lastFolder, onChoose }: DestinationProps) {
   if (summary === null) {
-    return <ActionButton label="Choose where to save…" variant="quiet" onClick={onChoose} />;
+    return (
+      <>
+        <ActionButton label="Choose where to save…" variant="quiet" onClick={onChoose} />
+        {lastFolder !== null && (
+          <p className={`${TYPE.help} break-words`} title={lastFolder}>
+            {lastFolderLine(lastFolder)}
+          </p>
+        )}
+      </>
+    );
   }
   return (
     <p className={`${TYPE.help} break-all`}>
@@ -194,7 +206,9 @@ function ReceiptLines({ label, lines }: { label: string; lines: readonly string[
  */
 export function ResultNotes({ result }: { result: ExportResult }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => ref.current?.scrollIntoView({ block: 'start' }), [result]);
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: 'start' });
+  }, [result]);
   const kept = result.receipt?.kept ?? [];
   const dropped = result.receipt?.dropped ?? [];
   const extra = extraNotes(result);

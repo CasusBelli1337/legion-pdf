@@ -7,6 +7,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { ShortcutProps } from '../../app/shortcuts';
+import { isPlainKey } from '@renderer/lib/keys';
 
 interface NumberFieldProps {
   label: string;
@@ -68,11 +69,11 @@ export function NumberField(props: NumberFieldProps) {
         onKeyDown={(event) => {
           // Enter commits directly rather than through blur: a half-typed page
           // number must never survive on screen after the document has moved.
-          if (event.key === 'Enter') {
+          if (isPlainKey(event, 'Enter')) {
             commit();
             event.currentTarget.blur();
           }
-          if (event.key === 'Escape') setEdit(null);
+          if (isPlainKey(event, 'Escape')) setEdit(null);
         }}
       />
       {suffix !== undefined && <span className="readout text-text-muted">{suffix}</span>}

@@ -22,6 +22,7 @@ import { useRedactApply } from './use-redact-apply';
 import type { RedactApplyController } from './use-redact-apply';
 import { useRedactSearch } from './use-redact-search';
 import type { RedactSearch } from './use-redact-search';
+import { isShortcut } from '@renderer/lib/keys';
 
 export interface RedactionController {
   docId: string | null;
@@ -77,9 +78,7 @@ function useDeleteKey(
   useEffect(() => {
     if (selectedId === null) return;
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Delete' && event.key !== 'Backspace') return;
-      const tag = (event.target as HTMLElement | null)?.tagName ?? '';
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (!isShortcut(event, 'Delete', 'Backspace')) return;
       event.preventDefault();
       remove(boxesOfMark(marks, selectedId));
     };

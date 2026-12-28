@@ -21,9 +21,9 @@ import { registerRasterResponder } from '../lib/rasterize';
 import { closeDocument, openDialog, openPaths } from './document-actions';
 import { registerExitResponder } from './exit-actions';
 import { runMenuAction } from './menu-actions';
-import { isTypingTarget } from './shell/armed-tool';
 import { keepOneToolOn } from './shell/one-tool';
 import { toggleSidePanel } from './shell/layout-store';
+import { shellKeyAction, type ShellKeyAction } from './shell/shell-keys';
 import { selectTool } from './tool-actions';
 import { getSessionBytes } from './store';
 import { FirstUseHint } from './shell/first-hint';
@@ -34,6 +34,12 @@ import { MainToolbar } from './shell/toolbar';
 import { ToolsPane } from './shell/tools-pane';
 import { ViewerSlot } from './shell/viewer-slot';
 
+const ON_KEY: Record<ShellKeyAction, () => void> = {
+  open: () => void openDialog(),
+  'put-tool-away': () => selectTool(),
+  'side-panel': () => toggleSidePanel(),
+};
+
 function useShellWiring(): void {
   useEffect(() => registerRasterResponder(getSessionBytes), []);
   useEffect(() => registerLayoutResponder(getSessionBytes), []);
@@ -43,18 +49,10 @@ function useShellWiring(): void {
   useEffect(() => registerExitResponder(), []);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'o') {
-        event.preventDefault();
-        void openDialog();
-        return;
-      }
-      if (isTypingTarget(event.target)) return;
-      // Esc always puts an armed tool away; F4 is Acrobat's key for the side panel.
-      if (event.key === 'Escape') selectTool();
-      if (event.key === 'F4') {
-        event.preventDefault();
-        toggleSidePanel();
-      }
+      const action = shellKeyAction(event);
+      if (action === null) return;
+      if (action !== 'put-tool-away') event.preventDefault();
+      ON_KEY[action]();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);

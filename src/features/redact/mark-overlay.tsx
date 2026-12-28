@@ -13,6 +13,7 @@ import type { Box, PageOverlayContext } from '@renderer/components/viewer';
 import { RESIZE_HANDLES } from './mark-geometry';
 import type { ResizeHandle } from './mark-geometry';
 import type { MarkDrag, MarkPreview } from './use-mark-drag';
+import { WaitingLabel } from '@renderer/features/stamps/waiting-label';
 
 export const REDACT_OVERLAY_ID = 'redaction-marks';
 
@@ -64,19 +65,6 @@ function MarkBox({ mark, context, selected, drag }: MarkBoxProps) {
 const PENDING_LABEL = 'Marked – not redacted yet';
 
 /**
- * Said once a page, in the strip of grey above the paper: on the page it hid
- * the words beside the mark. It is 12 px tall because that strip is
- * (`py-3`, components/viewer/page-view.tsx).
- */
-function PendingLabel() {
-  return (
-    <span className="absolute bottom-full left-0 rounded-t-xs bg-brand-600 px-1.5 text-xs leading-3 font-medium whitespace-nowrap text-text-on-brand">
-      {PENDING_LABEL}
-    </span>
-  );
-}
-
-/**
  * The marks while another tool has the page: seen, never in the way of a click.
  * Dashed and see-through, and labelled, so nobody takes them for the finished
  * redaction, which is solid black.
@@ -101,7 +89,7 @@ export function PendingMarks({
           style={styleOf(box)}
         />
       ))}
-      <PendingLabel />
+      <WaitingLabel kind="redaction" text={PENDING_LABEL} />
     </>
   );
 }

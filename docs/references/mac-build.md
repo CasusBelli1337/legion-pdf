@@ -79,13 +79,6 @@ printer; the Keychain question after an update; opening from Mail, iCloud Drive 
 
 ## Still to change
 
-Left alone because other work was under way in these files. `shared/platform.test.ts` lists them
-and fails once one is done, so the list cannot go stale.
-
-- `src/features/centurion/keys-form.tsx`: "encrypted by Windows" → `platformWords().keyKeeper`.
-- `src/features/feedback/feedback-copy.ts`, `src/features/esign/interest.ts`,
-  `electron/services/feedback/service.ts` and
-  `outbox.ts`: "this PC" → `platformWords().thisComputer`.
 - `README.md` ("There is no Mac"), `docs/quick-start.md` (Ctrl keys) and `docs/PRIVACY.md` (folder
   paths) on the day a Mac version ships; `.github/ISSUE_TEMPLATE/bug_report.yml` asks only for a
   Windows version.

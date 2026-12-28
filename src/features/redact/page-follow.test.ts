@@ -38,6 +38,13 @@ describe('redaction marks follow their pages', () => {
     expect(note).toContain('1 redaction mark was on a page');
   });
 
+  it('counts an instance that wraps over two lines as the one mark it is', () => {
+    const wrapped = [found('a1', 1), { ...found('a2', 1), rect: { ...RECT, y: 586 } }];
+    const deleted = followMarks([...wrapped, mark('b', 2)], { map: [null, 1] });
+    expect(deleted.note).toBe(removedWithPagesNote(1));
+    expect(followMarks(wrapped, { unknown: true }).note).toBe(unfollowedNote(1));
+  });
+
   it('drops every mark when the change could not be followed, and says nothing was redacted', () => {
     const { marks, note } = followMarks([mark('a', 1), mark('b', 2)], { unknown: true });
     expect(marks).toEqual([]);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeOpenedAt, folderOf, missingFileNotice } from './recent-copy';
+import { describeOpenedAt, folderNameOf, folderOf, missingFileNotice } from './recent-copy';
 
 describe('when a recent document was opened', () => {
   const now = new Date(2026, 11, 14, 16, 40);
@@ -42,6 +42,12 @@ describe('the folder shown on hover', () => {
 
   it('gives back a bare name unchanged', () => {
     expect(folderOf('Opp to MSJ.pdf')).toBe('Opp to MSJ.pdf');
+  });
+
+  it('names the folder on its own, and nothing for a path without one', () => {
+    expect(folderNameOf('C:\\Users\\pat\\Ashford\\Opp to MSJ.pdf')).toBe('Ashford');
+    expect(folderNameOf('/home/pat/Ashford/Opp to MSJ.pdf')).toBe('Ashford');
+    expect(folderNameOf('Opp to MSJ.pdf')).toBe('');
   });
 });
 

@@ -28,6 +28,7 @@ import { useTextEditing, type TextEditing } from './text-actions';
 import { TextOverlay } from './text-overlay';
 import { useMarkOverlay } from './use-mark-overlay';
 import { useStampRunner } from './use-stamp-runner';
+import { isShortcut } from '@renderer/lib/keys';
 
 const OVERLAY_ID = 'text-whiteout-placement';
 
@@ -78,7 +79,7 @@ function useEscapeToDisarm(isArmed: boolean): void {
   useEffect(() => {
     if (!isArmed) return;
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && !event.defaultPrevented) disarmTextTool();
+      if (isShortcut(event, 'Escape') && !event.defaultPrevented) disarmTextTool();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);

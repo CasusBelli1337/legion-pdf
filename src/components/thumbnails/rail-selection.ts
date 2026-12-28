@@ -14,6 +14,7 @@ import {
   toggleSelection,
   type PageSelection,
 } from '../../features/organize/selection';
+import { isShortcut, type KeyPress } from '@renderer/lib/keys';
 
 /** Which modifier keys were held: Ctrl/Cmd adds or removes one, Shift extends. */
 export interface RailGesture {
@@ -67,8 +68,8 @@ export function pagesWithin(selection: PageSelection, pageCount: number): Set<nu
  * attorneys reach for either; Escape drops the selection, which is the way out
  * of a gesture that selected the wrong pages.
  */
-export function railKeyAction(key: string): 'delete' | 'clear' | null {
-  if (key === 'Delete' || key === 'Backspace') return 'delete';
-  if (key === 'Escape') return 'clear';
+export function railKeyAction(event: KeyPress): 'delete' | 'clear' | null {
+  if (isShortcut(event, 'Delete', 'Backspace')) return 'delete';
+  if (isShortcut(event, 'Escape')) return 'clear';
   return null;
 }

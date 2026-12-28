@@ -18,6 +18,7 @@
 
 import { basename, dirname, join } from 'node:path';
 import { open, rename, unlink } from 'node:fs/promises';
+import type { FileAction } from '@shared/plain-errors';
 import { pathGrants } from './path-grants';
 import { toPlainFileError } from './plain-file-error';
 import { activeWriteJournal, newTempName } from './write-journal';
@@ -67,7 +68,11 @@ async function removeTemp(path: string): Promise<boolean> {
 }
 
 /** Bytes written. Throws — never writes an empty or partial file. */
-export async function writeFileAtomic(filePath: string, bytes: Uint8Array): Promise<number> {
+export async function writeFileAtomic(
+  filePath: string,
+  bytes: Uint8Array,
+  action: Exclude<FileAction, 'open'> = 'save'
+): Promise<number> {
   if (filePath.trim().length === 0) {
     throw new Error('Cannot save: no file name was given.');
   }
@@ -90,7 +95,7 @@ export async function writeFileAtomic(filePath: string, bytes: Uint8Array): Prom
   } catch (error) {
     // Struck from the journal only once it is really gone; otherwise the next start removes it.
     if (await removeTemp(temporaryPath)) await journal?.remove(temporaryPath);
-    throw toPlainFileError(error, { filePath, action: 'save' });
+    throw toPlainFileError(error, { filePath, action });
   }
   return bytes.byteLength;
 }

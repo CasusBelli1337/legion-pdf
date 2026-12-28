@@ -6,7 +6,6 @@
  */
 
 import type { PageOverlayContext } from '@renderer/components/viewer';
-import { highestOf } from '@renderer/features/stamps/highest-of';
 import { WaitingLabel } from '@renderer/features/stamps/waiting-label';
 import { FIELD_TITLES } from './field-geometry';
 import type { RequestField, RequestSigner } from './request-store';
@@ -24,8 +23,7 @@ export function WaitingFields({ context, signers, fields }: WaitingFieldsProps) 
   const drawn = fields
     .filter((field) => field.page === context.page)
     .map((field) => ({ field, ...context.toLocalBox(field.rect) }));
-  const highest = highestOf(drawn);
-  if (highest === null) return null;
+  if (drawn.length === 0) return null;
   return (
     <>
       {drawn.map(({ field, left, top, width, height }) => {
@@ -47,7 +45,7 @@ export function WaitingFields({ context, signers, fields }: WaitingFieldsProps) 
           </div>
         );
       })}
-      <WaitingLabel at={highest} text={WAITING_LABEL} />
+      <WaitingLabel kind="field" text={WAITING_LABEL} />
     </>
   );
 }

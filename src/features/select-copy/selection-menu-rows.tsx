@@ -17,7 +17,7 @@ import type { ReactNode } from 'react';
 const ROW =
   'flex w-full min-w-0 items-start gap-2 rounded px-2 py-1.5 text-left text-xs text-text-primary ' +
   'transition-colors duration-150 hover:bg-armory-interactive ' +
-  'disabled:cursor-not-allowed disabled:opacity-(--opacity-disabled)';
+  'disabled:opacity-(--opacity-disabled)';
 
 const DETAIL = 'block text-xs leading-snug break-words text-text-secondary';
 

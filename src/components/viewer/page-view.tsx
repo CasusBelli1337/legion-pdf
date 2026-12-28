@@ -2,7 +2,9 @@
  * One page of the document: the double-buffered canvas pair, the selectable
  * text layer, the overlay layer, and a shimmer while the FIRST draw runs.
  *
- * The shimmer is only ever for the first draw. Once a page has a bitmap it
+ * The shimmer is only ever for the first draw, on the page's own blank sheet,
+ * and only once a draw has taken long enough to notice: most take less, and a
+ * label that flashed by on every jump read as something wrong. Once a page has a bitmap it
  * keeps it through every redraw — a new zoom, or new bytes after an edit — so
  * the attorney's page never blanks under him (see ./page-canvas).
  */
@@ -48,16 +50,20 @@ function PageStatusText({ page, status }: StatusProps) {
   if (status === 'error')
     return <p className="readout text-danger">Page {page} could not be drawn</p>;
   return (
-    <div className="flex flex-col items-center gap-2">
-      <span className="h-1.5 w-24 animate-pulse rounded-full bg-armory-border-strong" />
-      <span className="readout text-text-muted">Rendering page {page}</span>
-    </div>
+    <span role="status" className="page-wait">
+      <span aria-hidden className="block h-1.5 w-24 animate-pulse rounded-full bg-black/20" />
+      <span className="sr-only">Page {page} is being drawn</span>
+    </span>
   );
 }
 
 function PageStatusOverlay({ page, status }: StatusProps) {
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-armory-elevated p-6">
+    <div
+      className={`absolute inset-0 flex items-center justify-center p-6 ${
+        status === 'error' || status === 'too-large' ? 'bg-armory-elevated' : ''
+      }`}
+    >
       <PageStatusText page={page} status={status} />
     </div>
   );

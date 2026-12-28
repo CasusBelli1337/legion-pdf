@@ -17,6 +17,7 @@ import {
   flattenQuestion,
   PROGRESS_THRESHOLD,
 } from './flatten-copy';
+import { isPlainKey } from '@renderer/lib/keys';
 
 export interface FlattenProgress {
   current: number;
@@ -37,7 +38,7 @@ function Placing({ progress }: { progress: FlattenProgress }) {
       <p className="text-ui text-text-primary">Placing your signatures into the document.</p>
       <div className="flex items-baseline justify-between">
         <span className="flex items-center gap-2 text-xs text-text-secondary">
-          <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-brand-500" />
+          <span data-working className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-brand-500" />
           Writing them into the page
         </span>
         <span className="text-xs text-text-secondary">
@@ -87,7 +88,7 @@ export function FlattenConfirm({ count, progress, onConfirm, onCancel }: Flatten
   useEffect(() => {
     if (progress !== null) return;
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onCancel();
+      if (isPlainKey(event, 'Escape')) onCancel();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);

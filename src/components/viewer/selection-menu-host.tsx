@@ -1,5 +1,5 @@
 /**
- * Renders whatever is in the selection-menu slot, anchored to the end of the
+ * Renders whatever is in the selection-menu slot, near the end of the
  * attorney's selection.
  *
  * Opens on a mouseup that left text selected and on a right-click inside a
@@ -10,26 +10,31 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { RefObject } from 'react';
-import { anchorFromRects, hasSelectedText, rectsOfSelectionEnd } from './selection-anchor';
-import type { AnchorPoint } from './selection-anchor';
+import { hasSelectedText, measureSelection } from './selection-anchor';
+import type { SelectionArea } from './selection-anchor';
 import { useRegisteredSelectionMenu } from './selection-menu-slot';
+import { isShortcut } from '@renderer/lib/keys';
 
 interface SelectionMenuHostProps {
   /** The scroll container the pages live in; gestures are listened for here. */
   scrollRef: RefObject<HTMLElement | null>;
 }
 
-function anchorFor(event: MouseEvent): AnchorPoint | null {
+function areaFor(event: MouseEvent, pages: HTMLElement): SelectionArea | null {
   const selection = window.getSelection();
-  if (!hasSelectedText(selection) || selection === null) return null;
-  return anchorFromRects(rectsOfSelectionEnd(selection), { x: event.clientX, y: event.clientY });
+  if (!hasSelectedText(selection)) return null;
+  return measureSelection(
+    selection,
+    { x: event.clientX, y: event.clientY },
+    pages.getBoundingClientRect()
+  );
 }
 
 /** Opens the menu on the two gestures that mean "act on this selection". */
 function useOpenGestures(
   scrollRef: RefObject<HTMLElement | null>,
   enabled: boolean,
-  open: (anchor: AnchorPoint) => void
+  open: (area: SelectionArea) => void
 ): void {
   useEffect(() => {
     const element = scrollRef.current;
@@ -40,15 +45,15 @@ function useOpenGestures(
       // After mouseup the browser has settled the selection; a frame later it
       // is safe to read, and a plain click has already collapsed it.
       requestAnimationFrame(() => {
-        const anchor = anchorFor(event);
-        if (anchor !== null) open(anchor);
+        const area = areaFor(event, element);
+        if (area !== null) open(area);
       });
     };
     const onContextMenu = (event: MouseEvent): void => {
-      const anchor = anchorFor(event);
-      if (anchor === null) return;
+      const area = areaFor(event, element);
+      if (area === null) return;
       event.preventDefault();
-      open(anchor);
+      open(area);
     };
 
     element.addEventListener('mouseup', onMouseUp);
@@ -65,7 +70,7 @@ function useDismissal(isOpen: boolean, close: () => void): void {
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') close();
+      if (isShortcut(event, 'Escape')) close();
     };
     const onPointerDown = (event: Event): void => {
       const target = event.target;
@@ -87,14 +92,14 @@ function useDismissal(isOpen: boolean, close: () => void): void {
 
 export function SelectionMenuHost({ scrollRef }: SelectionMenuHostProps) {
   const Menu = useRegisteredSelectionMenu();
-  const [anchor, setAnchor] = useState<AnchorPoint | null>(null);
-  const close = useCallback(() => setAnchor(null), []);
-  const open = useCallback((next: AnchorPoint) => setAnchor(next), []);
+  const [area, setArea] = useState<SelectionArea | null>(null);
+  const close = useCallback(() => setArea(null), []);
+  const open = useCallback((next: SelectionArea) => setArea(next), []);
 
   useOpenGestures(scrollRef, Menu !== null, open);
-  useDismissal(anchor !== null, close);
+  useDismissal(area !== null, close);
 
-  if (Menu === null || anchor === null) return null;
+  if (Menu === null || area === null) return null;
   // eslint-disable-next-line react-hooks/static-components -- the slot holds ONE module-level component reference, registered at import time and never rebuilt; this looks it up, it does not create it.
-  return <Menu x={anchor.x} y={anchor.y} onClose={close} />;
+  return <Menu area={area} onClose={close} />;
 }

@@ -12,11 +12,8 @@ import { LongName } from '@renderer/components/long-name';
 import type { RecentFile } from '@shared/types';
 import { openPaths } from '../document-actions';
 import { useAppStore } from '../store';
-import { describeOpenedAt, folderOf, missingFileNotice } from './recent-copy';
+import { describeOpenedAt, folderNameOf, folderOf, missingFileNotice } from './recent-copy';
 import { useRecentFiles } from './use-recent-files';
-
-/** A list this short stays one column however wide the screen is. */
-const ONE_COLUMN = 4;
 
 async function openRecent(file: RecentFile, reload: () => Promise<RecentFile[]>): Promise<void> {
   if (await openPaths([file.filePath])) return;
@@ -37,7 +34,7 @@ interface RecentRowProps {
 
 function RecentRow({ file, onOpen, onRemove }: RecentRowProps) {
   return (
-    <li className="group/row @container flex break-inside-avoid items-center rounded-md transition-colors duration-150 hover:bg-armory-interactive">
+    <li className="group/row @container flex items-center rounded-md transition-colors duration-150 hover:bg-armory-interactive">
       <button
         type="button"
         onClick={onOpen}
@@ -50,6 +47,10 @@ function RecentRow({ file, onOpen, onRemove }: RecentRowProps) {
           aria-hidden
         />
         <LongName name={file.fileName} place="home" className="flex-1 text-sm text-text-primary" />
+        {/* Room only on a large window: which "Motion.pdf" this is, without a hover. */}
+        <span className="hidden w-64 shrink-0 truncate text-xs text-text-muted @min-[52rem]:block">
+          {folderNameOf(file.filePath)}
+        </span>
         <span className="shrink-0 text-xs tabular-nums text-text-muted">
           {describeOpenedAt(file.openedAt)}
         </span>
@@ -96,17 +97,17 @@ export function RecentFiles() {
           </button>
         )}
       </div>
-      {/* Stretched only to frame the "nothing yet" message; a short list stays its own height. */}
+      {/* Stretched to frame the "nothing yet" message, and on a large window to fill it; elsewhere
+          a short list stays its own height. */}
       <div
         className={`flex flex-col rounded-lg border border-armory-border bg-armory-elevated p-1.5 shadow-glow-sm ${
-          files.length === 0 ? 'flex-1' : ''
+          files.length === 0 ? 'flex-1' : '@min-[94rem]:flex-1'
         }`}
       >
         {files.length === 0 ? (
           <NothingYet />
         ) : (
-          // Two columns read down, then across, so the newest stay together at the top left.
-          <ul className={files.length > ONE_COLUMN ? '@min-[94rem]:columns-2' : undefined}>
+          <ul>
             {files.map((file) => (
               <RecentRow
                 key={file.filePath}

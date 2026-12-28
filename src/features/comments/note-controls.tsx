@@ -11,7 +11,7 @@ import type { NoteChange } from './use-note-change';
 const TOOL =
   'flex h-6 w-6 items-center justify-center rounded text-text-muted transition-colors ' +
   'duration-150 hover:bg-armory-interactive hover:text-text-primary ' +
-  'disabled:cursor-not-allowed disabled:opacity-(--opacity-disabled)';
+  'disabled:opacity-(--opacity-disabled)';
 
 interface IconToolProps {
   icon: LucideIcon;

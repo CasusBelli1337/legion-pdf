@@ -24,6 +24,7 @@ import {
   sameRun,
   withdrawRun,
   type BatesRun,
+  type BatesRunKey,
 } from './bates-history';
 
 export interface BatesHistoryState {
@@ -31,7 +32,10 @@ export interface BatesHistoryState {
   runs: BatesRun[];
   /** Runs an undo took out, newest last, so a redo restores the very same entry. */
   undone: BatesRun[];
-  record(run: BatesRun): void;
+  /** The run each open document was last stamped with. Not kept between launches. */
+  stampedOn: Readonly<Record<string, BatesRunKey>>;
+  /** `docId`: the document the numbers went on. */
+  record(run: BatesRun, docId: string): void;
   forget(prefix: string): void;
   clear(): void;
   /** An undo or redo that applied; anything but a Bates run is ignored. */
@@ -67,7 +71,12 @@ export function createBatesHistoryStore(
     return {
       runs: memory.read(),
       undone: [],
-      record: (run) => set((state) => ({ runs: save(recordRun(state.runs, run)) })),
+      stampedOn: {},
+      record: (run, docId) =>
+        set((state) => ({
+          runs: save(recordRun(state.runs, run)),
+          stampedOn: { ...state.stampedOn, [docId]: run },
+        })),
       forget: (prefix) => set((state) => ({ runs: save(forgetPrefix(state.runs, prefix)) })),
       clear: () => set({ runs: save([]), undone: [] }),
       stepped: (event) =>

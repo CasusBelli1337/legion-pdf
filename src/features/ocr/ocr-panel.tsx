@@ -20,7 +20,7 @@ import { BulkOcrSection } from './bulk-ocr-section';
 import { detectSummary, pageLabel, runButtonLabel } from './ocr-messages';
 import { useOcr } from './use-ocr';
 import type { OcrController } from './use-ocr';
-import { isShortOfMemory } from '@shared/ocr-memory';
+import { WAITING_FOR_MEMORY, isShortOfMemory } from '@shared/ocr-memory';
 import { PRODUCT_NAME } from '@shared/product';
 import {
   ActionButton,
@@ -44,7 +44,11 @@ function CheckingView(_props: ViewProps) {
   );
 }
 
-function RunningView(_props: ViewProps) {
+function RunningView({ controller }: ViewProps) {
+  // Why it waits, and that it goes on by itself, is on the moving strip at the foot.
+  if (controller.state.progress?.phase === WAITING_FOR_MEMORY) {
+    return <StatusLine label="Waiting" tone="busy" />;
+  }
   return (
     <>
       <StatusLine label="Reading the pages" tone="busy" />

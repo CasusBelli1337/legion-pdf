@@ -3,6 +3,7 @@
  * tested and the panel only lays it out.
  */
 
+import { platformWords } from '@shared/platform';
 import { PRODUCT_NAME } from '@shared/product';
 import { FEEDBACK_WORDS_MAX } from '@shared/options-feedback';
 import type { FeedbackSendResult, FeedbackStatus } from '@shared/options-feedback';
@@ -34,19 +35,19 @@ export interface ResultLine {
   text: string;
 }
 
-const WAITING_WORDS = {
+const waitingWords = () => ({
   offline: 'Saved – it will be sent when you are next online, and gets its number then.',
-  'no-endpoint': `Saved on this PC. This copy of ${PRODUCT_NAME} has no feedback address yet, so it waits here until an update adds one.`,
+  'no-endpoint': `Saved on ${platformWords().thisComputer}. This copy of ${PRODUCT_NAME} has no feedback address yet, so it waits here until an update adds one.`,
   limit:
     'Saved – that is a lot of feedback in a short time, so it will be sent a little later. Thank you.',
-} as const;
+});
 
 export function resultLine(result: FeedbackSendResult): ResultLine {
   switch (result.kind) {
     case 'sent':
       return { tone: 'good', text: `Thanks – sent as feedback #${result.number}.` };
     case 'waiting':
-      return { tone: 'saved', text: WAITING_WORDS[result.why] };
+      return { tone: 'saved', text: waitingWords()[result.why] };
     case 'refused':
       return { tone: 'problem', text: `Not sent: ${result.message}` };
     case 'not-saved':
@@ -74,13 +75,13 @@ export function laterLines(status: FeedbackStatus | null): string[] {
     const pieces = refusedLater === 1 ? '1 piece' : `${refusedLater} pieces`;
     const kept = refusedLater === 1 ? 'It stays' : 'They stay';
     lines.push(
-      `The feedback service would not take ${pieces} of feedback saved earlier. ${kept} on this PC and will not be sent again.`
+      `The feedback service would not take ${pieces} of feedback saved earlier. ${kept} on ${platformWords().thisComputer} and will not be sent again.`
     );
   }
   return lines;
 }
 
-/** Earlier pieces still on this PC, said plainly; null when there are none. */
+/** Earlier pieces still on this computer, said plainly; null when there are none. */
 export function waitingLine(status: FeedbackStatus | null): string | null {
   if (status === null || status.waiting === 0) return null;
   const one = status.waiting === 1;
@@ -90,5 +91,5 @@ export function waitingLine(status: FeedbackStatus | null): string | null {
   const when = status.endpointSet
     ? `${online} when you are online.`
     : `${held} until an update adds a feedback address.`;
-  return `${pieces} saved on this PC and not sent yet. ${when}`;
+  return `${pieces} saved on ${platformWords().thisComputer} and not sent yet. ${when}`;
 }

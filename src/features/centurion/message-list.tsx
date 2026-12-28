@@ -39,7 +39,7 @@ function progressLabel(thread: CenturionThread): string {
 function Working({ thread }: { thread: CenturionThread }) {
   return (
     <div className="flex items-center gap-2" role="status">
-      <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-brand-500" />
+      <span data-working className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-brand-500" />
       <span className="text-xs text-text-muted">{progressLabel(thread)}</span>
     </div>
   );

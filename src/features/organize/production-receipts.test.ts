@@ -126,6 +126,10 @@ describe('Remove hidden information on a file with nothing to offer', () => {
   const nothing = { ...DETAIL, clearedFields: [], commentsFound: 0, attachmentsFound: 0 };
   it('says the properties went and nothing else was found', () => {
     const detail = { ...nothing, clearedFields: ['Document properties (Title, Author)'] };
+    // The strip above the page leads with it too, not with a list of properties.
+    expect(scrubReceipt(detail, [], true).conclusion).toBe(
+      'Properties and metadata were removed; nothing else hidden was found.'
+    );
     expect(scrubReceipt(detail, [], true).short).toMatch(
       /^Properties and metadata were removed; nothing else hidden was found\./
     );

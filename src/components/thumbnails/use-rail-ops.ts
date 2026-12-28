@@ -50,7 +50,7 @@ export function useRailOps(session: DocumentSession, selection: RailSelection): 
   };
 
   const onKeyDown = (event: React.KeyboardEvent): void => {
-    const key = railKeyAction(event.key);
+    const key = railKeyAction(event);
     if (key === null) return;
     event.preventDefault();
     if (key === 'clear') selection.clear();

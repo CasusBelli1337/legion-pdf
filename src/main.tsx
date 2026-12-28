@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
+import { CrashGuard } from './components/crash-guard';
 import { openPaths } from './app/document-actions';
 import { queueCombineFiles } from './features/combine';
 import { followPageMoves } from './features/page-moves/subscribe';
@@ -28,6 +29,8 @@ if (container === null) throw new Error('Renderer shell is missing its #root ele
 
 createRoot(container).render(
   <StrictMode>
-    <App />
+    <CrashGuard scope="window">
+      <App />
+    </CrashGuard>
   </StrictMode>
 );

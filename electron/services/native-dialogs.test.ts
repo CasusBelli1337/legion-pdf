@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SaveDialogOptions } from 'electron';
 import type { DocStore } from './doc-store';
@@ -69,6 +72,28 @@ describe('the name an export opens with', () => {
     shown.length = 0;
     await chooseExportOutput(null, 'txt', 'Brief.pdf.lnk');
     expect(offered()).toBe('Brief.pdf.lnk.txt');
+  });
+
+  it('opens in the folder this kind of export used last, and only this kind', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'exports-'));
+    try {
+      answer = { canceled: false, filePath: join(folder, 'Motion.docx') };
+      await chooseExportOutput(null, 'docx', 'Motion.docx');
+      shown.length = 0;
+      answer = { canceled: true };
+      await chooseExportOutput(null, 'docx', 'Reply.docx');
+      await chooseExportOutput(null, 'txt', 'Reply.txt');
+      expect(shown.map((options) => options.defaultPath)).toEqual([
+        join(folder, 'Reply.docx'),
+        'Reply.txt',
+      ]);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+    // The folder has gone: the dialog opens where the system would.
+    shown.length = 0;
+    await chooseExportOutput(null, 'docx', 'Reply.docx');
+    expect(offered()).toBe('Reply.docx');
   });
 });
 

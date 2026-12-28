@@ -33,7 +33,7 @@ const tagOf = (run: BatesRun) =>
 describe('the Bates history store', () => {
   it('survives a restart', () => {
     const storage = fakeStorage();
-    launch(storage).getState().record(VOLUME_1);
+    launch(storage).getState().record(VOLUME_1, 'doc-1');
     expect(launch(storage).getState().runs).toEqual([VOLUME_1]);
   });
 
@@ -46,8 +46,8 @@ describe('the Bates history store', () => {
   it('takes a run back out when its stamp is undone, and keeps it out after a restart', () => {
     const storage = fakeStorage();
     const store = launch(storage);
-    store.getState().record(VOLUME_1);
-    store.getState().record(VOLUME_2);
+    store.getState().record(VOLUME_1, 'doc-1');
+    store.getState().record(VOLUME_2, 'doc-1');
     store.getState().stepped({ direction: 'undo', tag: tagOf(VOLUME_2) });
     expect(store.getState().runs).toEqual([VOLUME_1]);
     expect(launch(storage).getState().runs).toEqual([VOLUME_1]);
@@ -55,7 +55,7 @@ describe('the Bates history store', () => {
 
   it('puts the very same entry back on redo', () => {
     const store = launch(fakeStorage());
-    store.getState().record(VOLUME_1);
+    store.getState().record(VOLUME_1, 'doc-1');
     store.getState().stepped({ direction: 'undo', tag: tagOf(VOLUME_1) });
     store.getState().stepped({ direction: 'redo', tag: tagOf(VOLUME_1) });
     expect(store.getState().runs).toEqual([VOLUME_1]);
@@ -64,7 +64,7 @@ describe('the Bates history store', () => {
 
   it('ignores undo of anything that is not a Bates run', () => {
     const store = launch(fakeStorage());
-    store.getState().record(VOLUME_1);
+    store.getState().record(VOLUME_1, 'doc-1');
     const before = store.getState();
     store.getState().stepped({ direction: 'undo', tag: 'exhibit:EXHIBIT A' });
     store.getState().stepped({ direction: 'undo' });
@@ -75,8 +75,8 @@ describe('the Bates history store', () => {
   it('forgets a prefix and clears everything, both for good', () => {
     const storage = fakeStorage();
     const store = launch(storage);
-    store.getState().record(VOLUME_1);
-    store.getState().record({ ...VOLUME_1, prefix: 'ASH' });
+    store.getState().record(VOLUME_1, 'doc-1');
+    store.getState().record({ ...VOLUME_1, prefix: 'ASH' }, 'doc-1');
     store.getState().forget('MER');
     expect(
       launch(storage)

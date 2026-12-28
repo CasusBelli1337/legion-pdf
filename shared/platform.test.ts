@@ -80,13 +80,6 @@ describe('no sentence names one system by hand', () => {
     'shared/platform.ts': 'the table itself',
     'electron/services/safe-file-names.ts': 'rules asked only on Windows',
     'electron/services/convert/windows-shell.ts': 'runs only where PowerShell exists',
-    // Other work was under way in these when the table was made; docs/references/mac-build.md
-    // lists what each still has to change before a Mac build ships.
-    'src/features/centurion/keys-form.tsx': 'still to change',
-    'src/features/esign/interest.ts': 'still to change',
-    'src/features/feedback/feedback-copy.ts': 'still to change',
-    'electron/services/feedback/service.ts': 'still to change',
-    'electron/services/feedback/outbox.ts': 'still to change',
   };
 
   it('in any string or JSX text the attorney can read', () => {
@@ -104,8 +97,7 @@ describe('no sentence names one system by hand', () => {
   it('would catch one, and its list of exceptions is not stale', () => {
     expect(ONE_SYSTEM.test('Open the folder in File Explorer')).toBe(true);
     expect(ONE_SYSTEM.test('Press Ctrl+Enter to save')).toBe(true);
-    const waiting = Object.entries(ALLOWED).filter(([, why]) => why === 'still to change');
-    for (const [path] of waiting) {
+    for (const path of Object.keys(ALLOWED)) {
       expect(ONE_SYSTEM.test(readFileSync(`${ROOT}/${path}`, 'utf8')), `${path} is done`).toBe(
         true
       );

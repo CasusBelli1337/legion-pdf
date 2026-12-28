@@ -12,6 +12,7 @@ import { useId, useRef } from 'react';
 import type { KeyboardEvent } from 'react';
 import { SPACE, TYPE } from './panel-classes';
 import { SPOTS, spotAlignment, spotKeyTarget, type Spot } from './position-grid';
+import { isPlainKey } from '@renderer/lib/keys';
 
 export interface PositionOption<T extends string> {
   value: T;
@@ -74,6 +75,7 @@ function PageDrawing<T extends string>({ labelId, value, options, onChange }: Dr
   const offered = options.map((option) => option.spot);
 
   const move = (event: KeyboardEvent<HTMLButtonElement>, from: Spot): void => {
+    if (!isPlainKey(event, event.key)) return;
     const target = options.find(
       (option) => option.spot === spotKeyTarget(event.key, from, offered)
     );

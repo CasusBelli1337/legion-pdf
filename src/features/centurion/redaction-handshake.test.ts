@@ -49,6 +49,18 @@ describe('marking what Centurion suggested', () => {
     expect(outcome.detail).toContain('the redaction is applied only from there, by hand');
   });
 
+  it('counts an instance that wraps over two lines once', async () => {
+    const wrapped = match(2, 'Halvorsen-Pike', 0);
+    const [line] = wrapped.quads;
+    if (line === undefined) throw new Error('The match has no quad.');
+    const api = fakeViewer({
+      'Halvorsen-Pike': [{ ...wrapped, quads: [line, { ...line, y: line.y - 24 }] }],
+    });
+    const outcome = await markSuggestedTerms(api, [{ text: 'Halvorsen-Pike', reason: 'Name' }]);
+    expect(useRedactionStore.getState().marks).toHaveLength(2);
+    expect(outcome.detail).toContain('Marked 1 instance of 1 term');
+  });
+
   // Marks are keyed to a document; claiming it first stops the panel wiping them.
   it('claims the document before marking, so the panel does not clear them', async () => {
     useRedactionStore.getState().forDocument('another-doc');

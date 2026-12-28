@@ -11,7 +11,7 @@
  */
 
 import { Copy, Highlighter, MessageSquarePlus, Pencil, Quote, SquareSlash } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { useActiveSession } from '../../app/store';
 import {
@@ -24,6 +24,7 @@ import type { PrefixTarget } from './cite-prefix';
 import { sayCopied, useCopyShortcut } from './copied-notice';
 import { usePassageShown } from './use-passage-shown';
 import { useCitePrefix } from './use-cite-prefix';
+import { useMenuSpot } from './use-menu-spot';
 import { useSelectCopyEngine } from './use-select-copy-engine';
 import { useSelectionPayload } from './use-selection-payload';
 import type { SelectCopyEngineHandle, SelectionPayload } from './engine';
@@ -40,11 +41,11 @@ import {
   redactSelection,
 } from './menu-actions';
 import type { SelectionActionDeps } from './menu-actions';
+import type { SelectionArea } from '../../components/viewer/selection-anchor';
 
 export interface SelectionMenuProps {
-  /** Client coordinates of the right-click; the menu keeps itself on screen. */
-  x: number;
-  y: number;
+  /** Where the selection is on screen; the menu keeps clear of it. */
+  area: SelectionArea;
   onClose?: () => void;
   /** Overrides for the slot and for tests. All default to the live wiring. */
   engine?: SelectCopyEngineHandle | null;
@@ -54,10 +55,6 @@ export interface SelectionMenuProps {
   selection?: unknown;
 }
 
-/** Wide enough for a cite with its source label, and a sentence of caution, to wrap in two lines. */
-const MENU_WIDTH = 288;
-const MENU_HEIGHT = 320;
-
 const SHELL =
   'fixed z-50 flex flex-col gap-0.5 rounded-md border border-armory-border ' +
   'bg-armory-elevated p-1 shadow-glow';
@@ -65,10 +62,6 @@ const SHELL =
 const PENCIL =
   'mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded text-text-muted ' +
   'hover:bg-armory-interactive hover:text-text-primary';
-
-function clamp(value: number, size: number, limit: number): number {
-  return Math.max(8, Math.min(value, limit - size - 8));
-}
 
 function targetFor(
   override: PrefixTarget | undefined,
@@ -193,7 +186,9 @@ function liveSelection(): Selection | null {
 }
 
 export function SelectionMenu(props: SelectionMenuProps) {
-  const { x, y, onClose, deps } = props;
+  const { area, onClose, deps } = props;
+  const shell = useRef<HTMLDivElement>(null);
+  const spot = useMenuSpot(shell, area);
   const { prefix, reading } = useMenuState(props);
   const { payload, progress, failed } = reading;
   useCopyShortcut(payload, onClose);
@@ -211,14 +206,11 @@ export function SelectionMenu(props: SelectionMenuProps) {
 
   return (
     <div
+      ref={shell}
       role="menu"
       aria-label="Selection actions"
       onMouseDown={keepSelection}
-      style={{
-        left: clamp(x, MENU_WIDTH, globalThis.innerWidth ?? MENU_WIDTH * 2),
-        top: clamp(y, MENU_HEIGHT, globalThis.innerHeight ?? MENU_HEIGHT * 2),
-        width: MENU_WIDTH,
-      }}
+      style={spot}
       className={SHELL}
     >
       {payload === undefined && <PendingRow line={readingLine(progress)} />}

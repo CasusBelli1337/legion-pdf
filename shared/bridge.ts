@@ -174,8 +174,11 @@ export interface OpsBridge {
   insertBlank(docId: string, options: InsertBlankOptions): Promise<OpResult>;
   insertFrom(docId: string, options: InsertFromOptions): Promise<OpResult<InsertFromDetail>>;
   bookmarksGet(docId: string): Promise<BookmarkNode[]>;
-  /** The glyphs nobody can see, page by page; Copy leaves text on them out. Changes nothing. */
-  unseenText(docId: string): Promise<UnseenPage[]>;
+  /**
+   * The glyphs nobody can see, page by page; Copy leaves text on them out. Changes nothing.
+   * `pages` answers for those alone, ahead of the rest of a long file.
+   */
+  unseenText(docId: string, pages?: number[]): Promise<UnseenPage[]>;
   bookmarksSet(docId: string, tree: BookmarkNode[]): Promise<OpResult>;
   scrubMetadata(docId: string, options: ScrubMetadataOptions): Promise<OpResult<ScrubDetail>>;
   inspectHidden(docId: string): Promise<HiddenInfoSummary>;

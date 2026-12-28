@@ -14,6 +14,7 @@ import { TriangleAlert } from 'lucide-react';
 import { badgeLabel } from './update-copy';
 import { UpdatePopover } from './update-popover';
 import { connectUpdates, hasRelease, useUpdateStore } from './update-store';
+import { isPlainKey } from '@renderer/lib/keys';
 
 function useDismiss(isOpen: boolean, setOpen: (isOpen: boolean) => void) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -21,7 +22,7 @@ function useDismiss(isOpen: boolean, setOpen: (isOpen: boolean) => void) {
     if (!isOpen) return;
     const close = (): void => setOpen(false);
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') close();
+      if (isPlainKey(event, 'Escape')) close();
     };
     const onPointerDown = (event: PointerEvent): void => {
       if (event.target instanceof Node && ref.current?.contains(event.target) !== true) close();

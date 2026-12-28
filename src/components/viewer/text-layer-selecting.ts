@@ -25,7 +25,9 @@
 import { beginBlockDrag, crossIntoBlock, resetBlockDrag } from './caption-drag';
 import { PAGE_RUN_SELECTOR, pageAtEdge, pageBeside } from './drag-edges';
 import type { PagePoint } from './drag-edges';
-import { beginDragStart, endDragStart, holdDragStart } from './drag-start';
+import { beginDragStart, endDragStart, holdDragStart, noteDragMove } from './drag-start';
+import { marginEndPoint } from './margin-drag';
+import { releaseSelectionUnder } from './press-on-selection';
 import { selectWholeSplitWord } from './split-word';
 import { endTarget } from './text-layer-snap';
 import { TEXT_NODE, wordSpans } from './word-spans';
@@ -79,13 +81,26 @@ function snapPoint(
 export function extendToNearestLine(layer: HTMLElement, x: number, y: number): boolean {
   const selection = layer.ownerDocument.getSelection();
   if (selection === null || selection.rangeCount === 0) return false;
-  const point = snapPoint(layer, x, y);
+  const point = marginEndPoint(layer, x, y) ?? snapPoint(layer, x, y);
   if (point === null) return false;
   selection.extend(point.node, point.offset);
   return true;
 }
 
 let pendingSnap = 0;
+/** The empty paper the last move ended over, until its frame has run. */
+let pendingPaper: PagePoint | null = null;
+
+function snapNow(): void {
+  const paper = pendingPaper;
+  dropPendingSnap();
+  if (paper !== null) extendToNearestLine(paper.layer, paper.x, paper.y);
+}
+
+function dropPendingSnap(): void {
+  cancelAnimationFrame(pendingSnap);
+  pendingPaper = null;
+}
 
 function layerOfCover(cover: Element): HTMLElement | null {
   const layer = cover.parentElement;
@@ -118,10 +133,12 @@ function paperUnderDrag(event: MouseEvent): PagePoint | null {
  */
 function onDragMove(event: MouseEvent): void {
   if ((event.buttons & 1) === 0) return;
+  noteDragMove(event);
   const paper = paperUnderDrag(event);
-  if (paper === null) return;
-  cancelAnimationFrame(pendingSnap);
-  pendingSnap = requestAnimationFrame(() => extendToNearestLine(paper.layer, paper.x, paper.y));
+  if (paper === null) return dropPendingSnap();
+  dropPendingSnap();
+  pendingPaper = paper;
+  pendingSnap = requestAnimationFrame(snapNow);
 }
 
 /**
@@ -132,8 +149,10 @@ function onDragMove(event: MouseEvent): void {
  */
 function onDragEnd(event: MouseEvent): void {
   const paper = dragRun === null ? null : pageAtEdge(layers, dragRun, event);
-  if (paper === null) return;
-  cancelAnimationFrame(pendingSnap);
+  // A quick hand lets go before the last move's frame: that end is settled now, while the
+  // press it belongs to is still known.
+  if (paper === null) return snapNow();
+  dropPendingSnap();
   extendToNearestLine(paper.layer, paper.x, paper.y);
 }
 
@@ -163,6 +182,7 @@ function listen(): () => void {
     (event) => {
       pointerDown = false;
       onDragEnd(event);
+      holdDragStart(document.getSelection());
       dragRun = null;
       endDragStart();
       stopSelecting();
@@ -183,55 +203,6 @@ function listen(): () => void {
     options
   );
   return () => controller.abort();
-}
-
-/** True when the point lies on one of the rectangles a selection paints. */
-export function isOnSelection(
-  rects: Iterable<{ left: number; top: number; right: number; bottom: number }>,
-  x: number,
-  y: number
-): boolean {
-  for (const rect of rects) {
-    if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return true;
-  }
-  return false;
-}
-
-/** The text position under a point, the way the browser itself finds it. */
-function caretUnder(event: MouseEvent): { node: Node; offset: number } | null {
-  const page = (event.target as Node | null)?.ownerDocument;
-  const position = page?.caretPositionFromPoint?.(event.clientX, event.clientY);
-  if (position != null) return { node: position.offsetNode, offset: position.offset };
-  const range = page?.caretRangeFromPoint?.(event.clientX, event.clientY);
-  return range == null ? null : { node: range.startContainer, offset: range.startOffset };
-}
-
-/**
- * Whether a press lands on the selection. Asked the way Chromium asks – is
- * the text position under the pointer inside the selected range – because its
- * answer is what decides whether the press drags the text; the painted
- * rectangles are the second opinion for a press between two words.
- */
-function pressIsOnSelection(event: MouseEvent, selection: Selection): boolean {
-  const range = selection.getRangeAt(0);
-  const caret = caretUnder(event);
-  if (caret !== null && range.isPointInRange(caret.node, caret.offset)) return true;
-  return isOnSelection(range.getClientRects(), event.clientX, event.clientY);
-}
-
-/**
- * A press that lands ON the selection starts a new one. Chromium instead waits
- * to see whether the selected text is being dragged somewhere, so a drag begun
- * inside highlighted text selected nothing and Ctrl+C gave the old passage.
- * Nothing in a page can be dropped onto, so the old selection is let go and
- * the press selects, as it does everywhere else on the page.
- */
-export function releaseSelectionUnder(event: MouseEvent, selection: Selection | null): boolean {
-  if (event.button !== 0 || event.shiftKey || event.detail > 1) return false;
-  if (selection === null || selection.isCollapsed || selection.rangeCount === 0) return false;
-  if (!pressIsOnSelection(event, selection)) return false;
-  selection.removeAllRanges();
-  return true;
 }
 
 /** A press that starts a selection on this page: on its text layer, or in the grey level with it. */

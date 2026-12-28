@@ -123,7 +123,7 @@ export const APPLY_BEFORE_LEAVING_LABEL = 'Apply first';
 /** Applying stops the exit: the source stays open, and the attorney leaves when ready. */
 export function applyBeforeLeavingExplanation(count: number, pages: number): string {
   return (
-    `Apply first: the ${countOf(count, 'marked area')} on ${countOf(pages, 'page')} are blacked ` +
+    `Apply first: the ${countOf(count, 'mark')} on ${countOf(pages, 'page')} ${count === 1 ? 'is' : 'are'} blacked ` +
     'out and destroyed, and you are asked where to save the redacted copy. This cannot be undone ' +
     '– not even with Undo. Legion PDF stays open, with your original unredacted.'
   );

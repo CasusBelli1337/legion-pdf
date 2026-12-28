@@ -112,3 +112,19 @@ describe('one dimming for a control that cannot be used yet', () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe('the pointer over a control that is off', () => {
+  // The rules are in index.css, for every control at once.
+  it('is never the red "not allowed" circle', () => {
+    const src = resolve(import.meta.dirname, '..');
+    const styles = ['styles/index.css', 'components/viewer/annotation-layer.css'];
+    const files = [...sourceFiles(src), ...styles.map((path) => join(src, path))];
+    const offenders = files.filter((path) =>
+      /cursor(?:-|: ?)not-allowed/.test(readFileSync(path, 'utf8'))
+    );
+    expect(offenders).toEqual([]);
+    expect(readFileSync(join(src, 'styles/index.css'), 'utf8')).toMatch(
+      /:root:has\(:is\(\[role='progressbar'\], \[data-working\]\)\)[^}]*cursor: progress;/
+    );
+  });
+});
