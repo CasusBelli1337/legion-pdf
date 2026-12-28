@@ -43,7 +43,7 @@ function nudgeZoom(direction: 1 | -1): void {
   withViewer((viewer) => viewer.setZoom(useAppStore.getState().zoom));
 }
 
-/** Command-W on a Mac: the tab in front, or with nothing open the window (and with it the app). */
+/** Ctrl+W (Command-W on a Mac): the tab in front, or with nothing open the window (and with it the app). */
 function closeTabOrWindow(): void {
   const { activeId } = useAppStore.getState();
   if (activeId === null) window.librarius.app.closeWindow();

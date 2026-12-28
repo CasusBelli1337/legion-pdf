@@ -198,10 +198,17 @@ describe('the menu bar on a Mac', () => {
     expect(new Set(all).size).toBe(all.length);
   });
 
-  it.each(['win32', 'linux'] as const)('changes nothing on %s', (platform) => {
-    const { template } = build(false, platform);
-    expect(labels(template)).toEqual(['&File', '&Edit', '&View', '&Document', '&Help']);
-    expect(withAccelerator(template, 'CmdOrCtrl+W')).toBeUndefined();
-    expect(withAccelerator(template, 'CmdOrCtrl+Y')?.label).toBe('Redo');
-  });
+  // 0.10.1 and earlier: Ctrl+W did nothing on Windows, where every other tabbed program closes the tab.
+  it.each(['win32', 'linux'] as const)(
+    'keeps its menus and closes a tab on Ctrl+W on %s',
+    (platform) => {
+      const { template, send } = build(false, platform);
+      expect(labels(template)).toEqual(['&File', '&Edit', '&View', '&Document', '&Help']);
+      const close = withAccelerator(template, 'CmdOrCtrl+W');
+      expect(close?.label).toBe('Close tab');
+      close?.click?.(undefined as never, undefined as never, undefined as never);
+      expect(send).toHaveBeenCalledWith('closeTab');
+      expect(withAccelerator(template, 'CmdOrCtrl+Y')?.label).toBe('Redo');
+    }
+  );
 });

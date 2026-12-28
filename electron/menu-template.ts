@@ -42,11 +42,12 @@ function accelerator(shortcut: string, platform: PlatformId): string {
   return platformKey(shortcut, platform).replace('Ctrl', 'CmdOrCtrl');
 }
 
-/** The foot of the File menu: Quit, or on a Mac (where Quit is in the app menu) Close tab. */
+/** The foot of the File menu: Close tab, then Quit except on a Mac (where Quit is in the app menu). */
 function lastFileItems(send: SendAction, platform: PlatformId): MenuItemConstructorOptions[] {
+  const closeTab = item('Close tab', 'CmdOrCtrl+W', 'closeTab', send);
   return platform === 'mac'
-    ? [SEPARATOR, item('Close tab', 'CmdOrCtrl+W', 'closeTab', send)]
-    : [SEPARATOR, { role: 'quit', label: `Quit ${PRODUCT_NAME}` }];
+    ? [SEPARATOR, closeTab]
+    : [SEPARATOR, closeTab, { role: 'quit', label: `Quit ${PRODUCT_NAME}` }];
 }
 
 function fileMenu(send: SendAction, platform: PlatformId): MenuItemConstructorOptions {
