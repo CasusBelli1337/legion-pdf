@@ -1,0 +1,42 @@
+/*
+ * Comments on the page.
+ *
+ * A hand over the highlighted words of a comment (use-comment-clicks.ts sets
+ * <html data-comment-hover>) so a comment reads as clickable and a plain
+ * highlight does not – but never while a quick tool is armed, whose own cursor
+ * says what a click will do.
+ */
+html[data-comment-hover]:not([data-markup-tool]) [data-page] .textLayer,
+html[data-comment-hover]:not([data-markup-tool]) [data-page] .textLayer :is(span, br) {
+  cursor: pointer;
+}
+
+/*
+ * The flash when a comment is chosen in the panel: the outline blinks twice
+ * and fades, enough to find it on a busy page, then gets out of the way.
+ */
+@keyframes comment-flash {
+  0%,
+  40%,
+  80% {
+    opacity: 1;
+  }
+  20%,
+  60% {
+    opacity: 0.2;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.comment-flash {
+  animation: comment-flash 1.6s ease-out 1 forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comment-flash {
+    animation: none;
+    opacity: 1;
+  }
+}

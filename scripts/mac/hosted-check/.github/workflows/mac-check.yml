@@ -1,0 +1,60 @@
+# Checks a built Legion PDF on GitHub's own Macs (there is no Mac on the build side). The zips are a
+# release of this PRIVATE repo, never of the public one: installed copies watch that one's releases.
+# No key or certificate is ever here. Kept in legion-pdf at scripts/mac/hosted-check and sent by
+# scripts/mac-hosted-check.sh. Mac minutes count tenfold in a private repo: short jobs only.
+name: mac-check
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release of this repo that holds the zip(s)
+        required: true
+      runners:
+        description: The Macs to check on (a JSON list of runner names)
+        default: '["macos-latest","macos-15-intel"]'
+      script:
+        description: check.sh or update-check.sh
+        default: check.sh
+      arguments:
+        description: What follows the zip and the output folder (see the script)
+        required: true
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.runners) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+      SCRIPT: ${{ inputs.script }}
+      ARGUMENTS: ${{ inputs.arguments }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Fetch what was sent, and check it arrived whole
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir download
+          cd download && shasum -a 256 -c SHA256SUMS
+      - name: Check the app
+        run: |
+          read -r -a words <<<"$ARGUMENTS"
+          case "$SCRIPT" in
+            check.sh) ./check.sh download/*.zip out "${words[@]}" ;;
+            update-check.sh)
+              mkdir feed && mv download/B.zip "feed/LegionPDF-${words[1]}-Mac.zip" && mv download/latest-mac.yml feed/
+              ./update-check.sh download/A.zip feed out "${words[@]}" ;;
+            *) echo "no such check: $SCRIPT"; exit 2 ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-check-${{ matrix.os }}
+          path: out
+          retention-days: 14

@@ -1,0 +1,49 @@
+# Environment
+.env
+.env.*
+.env.local
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+dist-electron/
+out/
+release/
+*.tsbuildinfo
+
+# Bundled binaries (fetched by scripts/fetch-tesseract.sh, not committed)
+resources/tesseract-win/
+resources/tesseract-linux/
+resources/tesseract-mac/
+
+# Test artifacts
+coverage/
+tests/output/
+qa/output/
+
+# Claude local files
+.claude/settings.local.json
+CLAUDE.local.md
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+qa/fixtures/*
+# Fictional documents the text-editing tests read: made by real producers, so not regenerable in CI.
+!qa/fixtures/word-letter.pdf
+!qa/fixtures/edit-memo-*.pdf
+!build/icon.png
+# Legibility proofs from `npm run build:icon`; regenerate, never commit.
+build/icon-check-*.png
+src/public/pdfjs/
+
+# The Word-export corpus is made by real Word on this machine and cannot be regenerated elsewhere
+!qa/fixtures/word-export/

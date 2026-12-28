@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  What Legion PDF asks of macOS beyond the hardened runtime's defaults: one thing. Chromium's script
+  engine compiles as it runs, and without this the app ends at launch. Nothing else is switched off:
+  no unsigned memory, no loading of libraries another team signed, no environment variables that
+  inject code. An addition here weakens every installed copy, so scripts/mac/check-app.mjs holds the
+  finished app to exactly this list.
+-->
+<plist version="1.0">
+  <dict>
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+  </dict>
+</plist>

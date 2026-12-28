@@ -1,0 +1,160 @@
+appId: com.legion.legionpdf
+productName: Legion PDF
+copyright: Copyright (c) 2026 Legion LegalTech
+directories:
+  output: release
+  buildResources: resources
+files:
+  - out/**
+  - package.json
+  # Main-process deps stay external (electron-vite externalizeDepsPlugin), so
+  # production node_modules must ship with the installer.
+  - node_modules/**/*
+asarUnpack:
+  - resources/**
+# Puts Legion PDF in Explorer's "Open with" list for PDFs, so it can be set as
+# the default PDF app. The NSIS macro writes to SHELL_CONTEXT, which follows the
+# install mode — a per-user install (perMachine: false, no UAC) registers under
+# HKCU\Software\Classes, the per-user association hive. Windows passes the
+# double-clicked path as argv[1]; electron/services/open-files.ts reads it.
+# No `icon:` — documents show the app's own icon rather than a missing file.
+# The self-update feed (docs/references/updates.md). With this block
+# electron-builder writes resources/app-update.yml into the installed app (where
+# electron-updater looks for new releases) and latest.yml + the .blockmap beside
+# the installer (what a release must carry). A build never publishes by itself:
+# scripts/release-github.sh makes the GitHub release, on the owner's word.
+publish:
+  provider: github
+  owner: CasusBelli1337
+  repo: legion-pdf
+# Switches off the ways a command line or an environment variable can make the
+# installed program run somebody else's code: it cannot be started as a plain
+# Node (ELECTRON_RUN_AS_NODE), NODE_OPTIONS is ignored, and --inspect cannot
+# open a debugger on the main process. Written into the .exe before it is signed.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+# `name` is also the registry class build/installer.nsh rewrites the open
+# command of (#seam:pdf-file-class).
+# `rank` is the Mac's half (Windows has no such thing): Legion PDF is offered under Finder's
+# "Open With" and never makes itself the default over Preview.
+fileAssociations:
+  - ext: pdf
+    name: PDF Document
+    description: PDF Document
+    rank: Alternate
+win:
+  # The bundled Tesseract binary is spawned as a child process, so it ships beside
+  # the app (process.resourcesPath/tesseract-win) rather than inside the asar.
+  # The UB Mannheim installer drops three Java archives into tessdata for its
+  # training viewer; OCR never uses them, so they do not ship.
+  extraResources:
+    - from: resources/tesseract-win
+      to: tesseract-win
+      filter:
+        - '**/*'
+        - '!tessdata/*.jar'
+  # Legion PDF's own licence and the notices for everything it bundles
+  # (scripts/third-party-notices.mjs) sit in the install folder beside Electron's
+  # LICENSE.electron.txt and LICENSES.chromium.html.
+  extraFiles:
+    - from: LICENSE
+      to: LICENSE.txt
+    - from: THIRD-PARTY-NOTICES.txt
+      to: THIRD-PARTY-NOTICES.txt
+  # The Legion "L", rasterised from resources/brand/fav.svg by
+  # `npm run build:icon`. electron-builder converts this PNG into the multi-size
+  # .ico it stamps on the exe, the installer, and the Start-menu shortcut, so
+  # 512x512 with a transparent background is the input it wants.
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: LegionPDF-${version}-Setup.${ext}
+  # Code signing (docs/references/updates.md, "Signed builds"). electron-builder calls this hook
+  # for every program and library (signExts adds .dll and .node to its .exe), each at the moment
+  # it would sign it - so latest.yml and the .blockmap are hashed from the SIGNED installer. The
+  # hook signs only when scripts/build-win-vm.sh gives the build a signing service; otherwise it
+  # says "not signed". That script also adds signtoolOptions.publisherName for a signed build,
+  # which electron-updater then demands of every update, and signs NSIS's own plugins
+  # (scripts/signing/prepare-nsis.mjs). One hash (SHA-256), so the hook runs once per file.
+  signExts:
+    - .dll
+    - .node
+  signtoolOptions:
+    sign: ./scripts/signing/builder-sign-hook.mjs
+    signingHashAlgorithms:
+      - sha256
+nsis:
+  # Explorer's "Combine in Legion PDF" / "Convert to PDF with Legion PDF" verbs.
+  # electron-builder writes no SystemFileAssociations verbs of its own, so the
+  # customInstall/customUnInstall macros in this script do it (see the file's
+  # own header, and docs/TROUBLESHOOTING.md "Explorer verbs").
+  include: build/installer.nsh
+  oneClick: false
+  # Per-user only: installer.nsh's customInstallMode answers "Only for me" so the
+  # "all users" page never shows, and nothing may ask for an administrator.
+  perMachine: false
+  allowElevation: false
+  # Legion's pictures instead of NSIS's stock ones (`npm run build:installer-art`
+  # draws them from resources/brand/logo_light.svg; scripts/installer-art.mjs).
+  installerSidebar: build/installerSidebar.bmp
+  uninstallerSidebar: build/installerSidebar.bmp
+  installerHeader: build/installerHeader.bmp
+  # Add/Remove Programs' "Publisher" is package.json's author, "Legion" – free
+  # text that Windows never compares with the signature. The signature's
+  # publisher (signtoolOptions.publisherName, the certificate's own name) is the
+  # one that must match: electron-updater refuses an update signed by anyone else.
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Legion PDF
+# The Mac build (docs/references/mac-build.md). Made on Linux by scripts/build-mac.sh, one app for
+# Intel and Apple Silicon, so there is one download nobody can get wrong.
+mac:
+  category: public.app-category.productivity
+  icon: build/icon.png
+  # The zip is what an installed copy updates itself from, with latest-mac.yml. The disk image a
+  # person downloads is made from the finished, notarized app: only a Mac can write one
+  # (scripts/mac/hosted-check/make-dmg.sh), so it is not a target here.
+  target:
+    - target: zip
+      arch:
+        - universal
+  artifactName: LegionPDF-${version}-Mac.${ext}
+  # Electron 43's own floor; scripts/mac/tesseract-bundle.mjs holds the libraries to it.
+  minimumSystemVersion: '12.0'
+  # electron-builder signs nothing: scripts/mac/sign-app.sh signs the finished app from Linux, with
+  # these same entitlements, and asks Apple to notarize it.
+  identity: null
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  notarize: false
+  extraResources:
+    - from: resources/tesseract-mac
+      to: tesseract-mac
+    - from: LICENSE
+      to: LICENSE.txt
+    - from: THIRD-PARTY-NOTICES-MAC.txt
+      to: THIRD-PARTY-NOTICES.txt
+  # What Finder offers Legion PDF for, and what can be dropped on its Dock icon, besides PDFs: only
+  # what the built-in converters open without Microsoft Office (#seam:openable-extensions).
+  fileAssociations:
+    - ext: [docx, txt, html, htm]
+      name: Document
+      role: Viewer
+      rank: Alternate
+    - ext: [png, jpg, jpeg, tif, tiff, bmp, gif, webp]
+      name: Picture
+      role: Viewer
+      rank: Alternate
+  extendInfo:
+    # Shown by macOS the first time a file in one of these places is opened.
+    NSDesktopFolderUsageDescription: Legion PDF opens and saves the documents you choose on your Desktop.
+    NSDocumentsFolderUsageDescription: Legion PDF opens and saves the documents you choose in your Documents folder.
+    NSDownloadsFolderUsageDescription: Legion PDF opens and saves the documents you choose in your Downloads folder.
+    NSNetworkVolumesUsageDescription: Legion PDF opens and saves the documents you choose on network drives.
+    NSRemovableVolumesUsageDescription: Legion PDF opens and saves the documents you choose on external drives.

@@ -1,0 +1,435 @@
+{
+  "about": "What the Mac text-recognition bundle is made of (scripts/mac/tesseract-bundle.mjs): conda-forge packages for both kinds of Mac, pinned by SHA-256, and the files taken from each. The set is what conda's own solver answered for tesseract 5.5.6, openssl 3.5 and the libarchive build without GPL code (micromamba create --dry-run --json --platform osx-64 / osx-arm64, CONDA_OVERRIDE_OSX=12.0); take a new set from the solver as a whole, never one package at a time. The two language models are byte for byte the ones the Windows installer carries.",
+  "base": "https://conda.anaconda.org/conda-forge",
+  "models": {
+    "base": "https://github.com/tesseract-ocr/tessdata_fast/raw/4.1.0",
+    "files": [
+      {
+        "file": "eng.traineddata",
+        "sha256": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"
+      },
+      {
+        "file": "osd.traineddata",
+        "sha256": "9cf5d576fcc47564f11265841e5ca839001e7e6f38ff7f7aacf46d15a96b00ff"
+      }
+    ]
+  },
+  "packages": [
+    {
+      "name": "bzip2",
+      "version": "1.0.8",
+      "licence": "bzip2-1.0.6",
+      "home": "https://gitlab.com/bzip2/bzip2",
+      "files": ["lib/libbz2.dylib"],
+      "x86_64": {
+        "file": "osx-64/bzip2-1.0.8-h374f1ed_10.conda",
+        "sha256": "4ed83961876dc8844a6f0df49c07b408efbaea275ffb0b37133e24c006990b3a"
+      },
+      "arm64": {
+        "file": "osx-arm64/bzip2-1.0.8-h4e30115_10.conda",
+        "sha256": "8ec22f0ba25cbfc2e64d70cf29459eccd7ffdf6436f6a6ff15bbfef799f7d4f6"
+      }
+    },
+    {
+      "name": "giflib",
+      "version": "6.1.3",
+      "licence": "MIT",
+      "home": "https://giflib.sourceforge.net/",
+      "files": ["lib/libgif.7.dylib"],
+      "x86_64": {
+        "file": "osx-64/giflib-6.1.3-had63097_2.conda",
+        "sha256": "baef1e384e4c2e30d28cdca97ee53bd49a6afbcb1c32bb6b30ef2646ddffc3e6"
+      },
+      "arm64": {
+        "file": "osx-arm64/giflib-6.1.3-h74c22ad_2.conda",
+        "sha256": "36a1605ea258ea805fd5a0f23f07ce3febcf4ac041d1ea99d0b31902b79f4358"
+      }
+    },
+    {
+      "name": "icu",
+      "version": "79.1",
+      "licence": "MIT",
+      "home": "https://github.com/unicode-org/icu",
+      "files": ["lib/libicudata.79.dylib", "lib/libicuuc.79.dylib"],
+      "x86_64": {
+        "file": "osx-64/icu-79.1-py314h75928e5_0.conda",
+        "sha256": "7fa4934226d42b1afb09734dc6269b1e03d15693568fbdc672e95e67e3bb24b9"
+      },
+      "arm64": {
+        "file": "osx-arm64/icu-79.1-py311h7f96da7_0.conda",
+        "sha256": "45c4961b3bdf4e95b9f37f69fe9531449789a3737dc4006b8e582747c6c2dc09"
+      }
+    },
+    {
+      "name": "krb5",
+      "version": "1.22.5",
+      "licence": "MIT",
+      "home": "https://github.com/krb5/krb5",
+      "files": [
+        "lib/libcom_err.3.0.dylib",
+        "lib/libgssapi_krb5.2.2.dylib",
+        "lib/libk5crypto.3.1.dylib",
+        "lib/libkrb5.3.3.dylib",
+        "lib/libkrb5support.1.1.dylib"
+      ],
+      "x86_64": {
+        "file": "osx-64/krb5-1.22.5-hfdcdd72_2.conda",
+        "sha256": "f629b01ae939c6c503371263df4a7cce411e9919f74b9bfd66e96df71f1f753b"
+      },
+      "arm64": {
+        "file": "osx-arm64/krb5-1.22.5-h1ffefc8_2.conda",
+        "sha256": "b4fbeb319dbf1fd30f521b5db452b0bae9e109ebc037767ec069c8164407e0ba"
+      }
+    },
+    {
+      "name": "leptonica",
+      "version": "1.87.0",
+      "licence": "BSD-2-Clause",
+      "home": "https://github.com/DanBloomberg/leptonica",
+      "files": ["lib/libleptonica.6.dylib"],
+      "x86_64": {
+        "file": "osx-64/leptonica-1.87.0-h131b440_2.conda",
+        "sha256": "0f08e9f4dfc2ddf187db433ee64dfdbdfba5a8b5eca2dd5ffe749c06e12d48b7"
+      },
+      "arm64": {
+        "file": "osx-arm64/leptonica-1.87.0-hb65aad0_2.conda",
+        "sha256": "ae3fae88f5555ad46a5f5b9deeec6b077268978456cff57fec1722b2f543d81f"
+      }
+    },
+    {
+      "name": "lerc",
+      "version": "4.3.0",
+      "licence": "Apache-2.0",
+      "home": "https://github.com/Esri/lerc",
+      "files": ["lib/libLerc.4.dylib"],
+      "x86_64": {
+        "file": "osx-64/lerc-4.3.0-h64318d8_0.conda",
+        "sha256": "140d3da1fcbafd1ce70f216ce73e1884ac7a653dc699494d98cf8966139e1283"
+      },
+      "arm64": {
+        "file": "osx-arm64/lerc-4.3.0-h0699d0c_0.conda",
+        "sha256": "93b1189cf3e47b93fe613dc08213cf22b892650097e8df77519e50f9301e9f62"
+      }
+    },
+    {
+      "name": "libarchive",
+      "version": "3.8.11",
+      "licence": "BSD-2-Clause",
+      "home": "http://www.libarchive.org/",
+      "files": ["lib/libarchive.13.dylib"],
+      "x86_64": {
+        "file": "osx-64/libarchive-3.8.11-lgpl_hcb794cb_2.conda",
+        "sha256": "957a5e48193fd9ad1ed91d6241e3746a4bf6c7fd9ab693dd94a6a73bc0598664"
+      },
+      "arm64": {
+        "file": "osx-arm64/libarchive-3.8.11-lgpl_hd1fdb20_2.conda",
+        "sha256": "24dcf6d197797bb69021de8ae9234420745d1a2631d594fa80e9e28f43e13681"
+      }
+    },
+    {
+      "name": "libcurl",
+      "version": "8.24.0",
+      "licence": "curl",
+      "home": "https://github.com/curl/curl",
+      "files": ["lib/libcurl.4.dylib"],
+      "x86_64": {
+        "file": "osx-64/libcurl-8.24.0-h133525a_0.conda",
+        "sha256": "1aee5c91cf5efd080bafc4acab82d2e43abb162ac2e8de28d1f4611b5f97ce62"
+      },
+      "arm64": {
+        "file": "osx-arm64/libcurl-8.24.0-h48bb406_0.conda",
+        "sha256": "43981e866774466bf49ce45be9c37d01786b0e8bdaf42395c962268d3d1a6a7b"
+      }
+    },
+    {
+      "name": "libcxx",
+      "version": "23.1.7",
+      "licence": "Apache-2.0 WITH LLVM-exception",
+      "home": "https://github.com/llvm/llvm-project",
+      "files": ["lib/libc++.1.dylib"],
+      "x86_64": {
+        "file": "osx-64/libcxx-23.1.7-h88b51c2_0.conda",
+        "sha256": "6c6399d61bc61263ef82a345d2672e3a03745d94d2d5dea3e3a1df2e3baae772"
+      },
+      "arm64": {
+        "file": "osx-arm64/libcxx-23.1.7-hc645fd0_0.conda",
+        "sha256": "16f8f5fff8f2c67b46309dff79388bcb0967790dca51204cf4e862bad80e0964"
+      }
+    },
+    {
+      "name": "libdeflate",
+      "version": "1.27",
+      "licence": "MIT",
+      "home": "https://github.com/ebiggers/libdeflate",
+      "files": ["lib/libdeflate.0.dylib"],
+      "x86_64": {
+        "file": "osx-64/libdeflate-1.27-h2cdcf78_0.conda",
+        "sha256": "6d2ff173e41dc0e30e3d4f03ac933e7172ea17fa6de4f9e11ba5f4eff327acb1"
+      },
+      "arm64": {
+        "file": "osx-arm64/libdeflate-1.27-h62135d0_0.conda",
+        "sha256": "96b9591cd389d24bc448c7f11fdf6f9bc5e373ebd3fa39f4d2e6c11b1764caae"
+      }
+    },
+    {
+      "name": "libiconv",
+      "version": "1.18",
+      "licence": "LGPL-2.1-only",
+      "home": "https://www.gnu.org/software/libiconv/",
+      "files": ["lib/libiconv.2.dylib"],
+      "x86_64": {
+        "file": "osx-64/libiconv-1.18-h4ae439b_3.conda",
+        "sha256": "2389e03a58ed0f5e8f2469eb4d4ba80d0af378b38854ae5eee65e5b641244082"
+      },
+      "arm64": {
+        "file": "osx-arm64/libiconv-1.18-he4c29f2_3.conda",
+        "sha256": "689a14968267f2f97c07112fca5636e7d756036b9aee969911267c20bd3eea1f"
+      }
+    },
+    {
+      "name": "libjpeg-turbo",
+      "version": "3.2.2",
+      "licence": "IJG AND BSD-3-Clause AND Zlib",
+      "home": "https://github.com/libjpeg-turbo/libjpeg-turbo",
+      "files": ["lib/libjpeg.8.dylib"],
+      "x86_64": {
+        "file": "osx-64/libjpeg-turbo-3.2.2-h5a9b756_2.conda",
+        "sha256": "33c63c4057be16db924fafd1f985049f2e7561376613884cd7a81e7bda046505"
+      },
+      "arm64": {
+        "file": "osx-arm64/libjpeg-turbo-3.2.2-h4c53d1a_2.conda",
+        "sha256": "7a162b285b453cf97c8952ed60329e7a1524aedb647d89ca1730874676a975c6"
+      }
+    },
+    {
+      "name": "liblzma",
+      "version": "5.8.5",
+      "licence": "0BSD",
+      "home": "http://git.tukaani.org/",
+      "files": ["lib/liblzma.5.dylib"],
+      "x86_64": {
+        "file": "osx-64/liblzma-5.8.5-ha1762fc_0.conda",
+        "sha256": "f3239ace7b17f953b8e736d20e3c0f6ca6cd560bbcd75f9f37c96c9c4b97ff4f"
+      },
+      "arm64": {
+        "file": "osx-arm64/liblzma-5.8.5-hd9a3630_0.conda",
+        "sha256": "f56c8d1f6e7ec1bc37642a5c9d00f161320130f0f496d9a552d8b4d3a548d601"
+      }
+    },
+    {
+      "name": "libnghttp2",
+      "version": "1.72.0",
+      "licence": "MIT",
+      "home": "https://github.com/nghttp2/nghttp2",
+      "files": ["lib/libnghttp2.14.dylib"],
+      "x86_64": {
+        "file": "osx-64/libnghttp2-1.72.0-hb4d0c77_0.conda",
+        "sha256": "6ea31065ab6268624808fbbf78eedc5d9c8b41dada2f38c46c4759e9b660269a"
+      },
+      "arm64": {
+        "file": "osx-arm64/libnghttp2-1.72.0-hf8569fa_0.conda",
+        "sha256": "a504ec62612a24b7120f69406b62586950a567d6fafd920f60c199d0de39b179"
+      }
+    },
+    {
+      "name": "libpng",
+      "version": "1.6.59",
+      "licence": "zlib-acknowledgement",
+      "home": "https://sourceforge.net/p/libpng/code/ci/libpng16/tree/",
+      "files": ["lib/libpng16.16.dylib"],
+      "x86_64": {
+        "file": "osx-64/libpng-1.6.59-h4382c61_0.conda",
+        "sha256": "4576bdf533292672b4aa955a43029343e25dcffaf8048d255b88e66b0860e602"
+      },
+      "arm64": {
+        "file": "osx-arm64/libpng-1.6.59-hf5e6511_0.conda",
+        "sha256": "4de4dc4cb7432c328c1eaf4f7cc9c6b48c073eab1e9c6723d4533e6d57e7d595"
+      }
+    },
+    {
+      "name": "libpsl",
+      "version": "0.23.3",
+      "licence": "MIT",
+      "home": "https://github.com/rockdaboot/libpsl",
+      "files": ["lib/libpsl.5.dylib"],
+      "x86_64": {
+        "file": "osx-64/libpsl-0.23.3-hea47725_0.conda",
+        "sha256": "892cafd0841877657ec51061ca5675288a25bccca4173647a8b22c580f03075d"
+      },
+      "arm64": {
+        "file": "osx-arm64/libpsl-0.23.3-h697dbc8_0.conda",
+        "sha256": "3ba3e454d2332bef95029df2370ead30136c77e9ab5a74090a81cb49e81d5f23"
+      }
+    },
+    {
+      "name": "libssh2",
+      "version": "1.11.1",
+      "licence": "BSD-3-Clause",
+      "home": "https://github.com/libssh2/libssh2",
+      "files": ["lib/libssh2.1.dylib"],
+      "x86_64": {
+        "file": "osx-64/libssh2-1.11.1-h9ff038e_3.conda",
+        "sha256": "b34a41ac40c6ab439c25ba3ff6197394db0ce7b1331a6a1d83d0d9758cece952"
+      },
+      "arm64": {
+        "file": "osx-arm64/libssh2-1.11.1-hbf2880b_3.conda",
+        "sha256": "7239d82348996bb1d2f1153e329e33dde392db87cc8755c4d808832b39d81f3f"
+      }
+    },
+    {
+      "name": "libtiff",
+      "version": "4.7.2",
+      "licence": "HPND",
+      "home": "http://www.libtiff.org/",
+      "files": ["lib/libtiff.6.dylib"],
+      "x86_64": {
+        "file": "osx-64/libtiff-4.7.2-h7b9c49f_4.conda",
+        "sha256": "ff32b437079237fe4378316a3623c3140c2671ed3631ca28151088edd36001ce"
+      },
+      "arm64": {
+        "file": "osx-arm64/libtiff-4.7.2-h9c541d4_4.conda",
+        "sha256": "9a4d62063cfec8834a794975c6c03e322fba69003ae2d64daf85cc219b7796cb"
+      }
+    },
+    {
+      "name": "libwebp-base",
+      "version": "1.6.0",
+      "licence": "BSD-3-Clause",
+      "home": "https://chromium.googlesource.com/webm/libwebp",
+      "files": ["lib/libsharpyuv.0.dylib", "lib/libwebp.7.dylib", "lib/libwebpmux.3.dylib"],
+      "x86_64": {
+        "file": "osx-64/libwebp-base-1.6.0-hb276fe9_1.conda",
+        "sha256": "96263e9134164b6ca015a8cfba3a4cac9ca2429ddfebd25c120817fa608d2fdc"
+      },
+      "arm64": {
+        "file": "osx-arm64/libwebp-base-1.6.0-h202fb40_1.conda",
+        "sha256": "0ff54650d470c7e54cbeffdd53a8c063e055a7bcf784388c0385ce5c4741b0f4"
+      }
+    },
+    {
+      "name": "libxml2-16",
+      "version": "2.15.4",
+      "licence": "MIT",
+      "home": "https://git.gnome.org/browse/libxml2/",
+      "files": ["lib/libxml2.16.dylib"],
+      "x86_64": {
+        "file": "osx-64/libxml2-16-2.15.4-h80a421c_2.conda",
+        "sha256": "5aec985f2a46eee0293a8dcfb0432d2b52962cf713341268e838dc50a915eba6"
+      },
+      "arm64": {
+        "file": "osx-arm64/libxml2-16-2.15.4-ha49afa4_2.conda",
+        "sha256": "219599b29d580c3b1dcaa0d8003d82d4477d33b0dae80d8db82ffedc5d579c15"
+      }
+    },
+    {
+      "name": "libzlib",
+      "version": "1.3.2",
+      "licence": "Zlib",
+      "home": "https://github.com/madler/zlib",
+      "files": ["lib/libz.1.dylib"],
+      "x86_64": {
+        "file": "osx-64/libzlib-1.3.2-ha1762fc_4.conda",
+        "sha256": "6251fd09aed83011533d5ad3aa5ea3734a4f6bf930284129bc95c7963cb45e05"
+      },
+      "arm64": {
+        "file": "osx-arm64/libzlib-1.3.2-hd9a3630_4.conda",
+        "sha256": "0e4f1c06ab6a229b88e87ae0bb0359303cd6ee0d61e26bdeb93fd63e4c321d6e"
+      }
+    },
+    {
+      "name": "llvm-openmp",
+      "version": "23.1.7",
+      "licence": "Apache-2.0 WITH LLVM-exception",
+      "home": "https://github.com/llvm/llvm-project/",
+      "files": ["lib/libomp.dylib"],
+      "x86_64": {
+        "file": "osx-64/llvm-openmp-23.1.7-h6158462_0.conda",
+        "sha256": "127c799086f485fb6d742cd15d6c0645b490d5ceb49da0a007a6822578f38fc1"
+      },
+      "arm64": {
+        "file": "osx-arm64/llvm-openmp-23.1.7-ha11b98b_0.conda",
+        "sha256": "dab8d391ac3e5f1fcc4ed03fa6a15a44063a578a0fc8f6c8b914a506e987239b"
+      }
+    },
+    {
+      "name": "lz4-c",
+      "version": "1.11.1",
+      "licence": "BSD-2-Clause",
+      "home": "https://github.com/lz4/lz4",
+      "files": ["lib/liblz4.1.dylib"],
+      "x86_64": {
+        "file": "osx-64/lz4-c-1.11.1-h484783a_0.conda",
+        "sha256": "825b44a4c7a62cd0fbd22ee447aad3c49cdcbf5da728cd101be8363583c069dc"
+      },
+      "arm64": {
+        "file": "osx-arm64/lz4-c-1.11.1-ha89b795_0.conda",
+        "sha256": "9f37a2d03a872312ff1d183fa3d9c1652906e0f9f7391ab90130e49b14976d3f"
+      }
+    },
+    {
+      "name": "openjpeg",
+      "version": "2.5.4",
+      "licence": "BSD-2-Clause",
+      "home": "http://www.openjpeg.org/",
+      "files": ["lib/libopenjp2.7.dylib"],
+      "x86_64": {
+        "file": "osx-64/openjpeg-2.5.4-he4eae51_1.conda",
+        "sha256": "2d9eef746dc20c5e829b0b10de6731c5c5ab01c55160364ecf05a1bfaea0cca6"
+      },
+      "arm64": {
+        "file": "osx-arm64/openjpeg-2.5.4-h4d1e80c_2.conda",
+        "sha256": "e71bd04b5d0e39f39a3c039d021d3b76cd65bee3032e7f859ab7082f0ace8be5"
+      }
+    },
+    {
+      "name": "openssl",
+      "version": "3.5.10",
+      "licence": "Apache-2.0",
+      "home": "https://github.com/openssl/openssl",
+      "files": ["lib/libcrypto.3.dylib", "lib/libssl.3.dylib"],
+      "x86_64": {
+        "file": "osx-64/openssl-3.5.10-hcf23c39_0.conda",
+        "sha256": "b97cefd33152d7d6b5444a7a2fd0a35f9199168cbf5a81fed21bffdd18e24ec2"
+      },
+      "arm64": {
+        "file": "osx-arm64/openssl-3.5.10-hbc83236_0.conda",
+        "sha256": "f0505bc05209132b50f7256f3c8a379748fcbe5b0d22bf5c7b08825adca28322"
+      }
+    },
+    {
+      "name": "tesseract",
+      "version": "5.5.6",
+      "licence": "Apache-2.0",
+      "home": "https://github.com/tesseract-ocr/tesseract",
+      "files": ["bin/tesseract", "lib/libtesseract.5.dylib"],
+      "x86_64": {
+        "file": "osx-64/tesseract-5.5.6-h4f4a88a_0.conda",
+        "sha256": "97eccef94dc4bcc94159f7916336198619616022ce0073f42c894d8c5dcaae4b"
+      },
+      "arm64": {
+        "file": "osx-arm64/tesseract-5.5.6-h7f4b94c_0.conda",
+        "sha256": "fe60aba79463b3f012edb0d7fa8f2d56c2c334f634fcf5d531e659df1e2bbbfe"
+      },
+      "shared": [
+        "share/tessdata/configs/hocr",
+        "share/tessdata/configs/quiet",
+        "share/tessdata/pdf.ttf"
+      ]
+    },
+    {
+      "name": "zstd",
+      "version": "1.6.0",
+      "licence": "BSD-3-Clause",
+      "home": "https://github.com/facebook/zstd",
+      "files": ["lib/libzstd.1.dylib"],
+      "x86_64": {
+        "file": "osx-64/zstd-1.6.0-h7710f1d_0.conda",
+        "sha256": "d56bf285212f994bd5a5dada92a97a417b4f8c5effdf0e4039c54ad6d57b6b06"
+      },
+      "arm64": {
+        "file": "osx-arm64/zstd-1.6.0-hc9dc16f_0.conda",
+        "sha256": "b16003e36dbfc224fc06e0e789e70a8d17e97872d5b0f2dae9092d3a5394a875"
+      }
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+/*
+ * The pointer over the page says which quick tool is armed. MarkupHost sets
+ * <html data-markup-tool="highlight|comment"> while one is; nothing here
+ * applies otherwise.
+ *
+ * The cursors are monochrome on purpose: they draw over white paper and black
+ * text alike, so they are black strokes inside a white halo (the same contrast
+ * rule every system cursor follows), and they name no theme colour.
+ *
+ * Highlight: an I-beam with a marker pen beside it; the hotspot is the I-beam.
+ * Comment: a cross-hair with a speech bubble; the hotspot is the cross-hair,
+ * which is exactly where the note icon's top-left corner will land.
+ */
+
+html[data-markup-tool='highlight'] [data-page],
+html[data-markup-tool='highlight'] [data-page] .textLayer :is(span, br) {
+  cursor:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke-linecap='round' stroke-linejoin='round'><g stroke='white' stroke-width='3.5'><path d='M4 3h6M7 3v16M4 19h6'/><g transform='translate(11 10) scale(0.55)'><path d='m9 11-6 6v3h9l3-3'/><path d='m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4'/></g></g><g stroke='black' stroke-width='1.5'><path d='M4 3h6M7 3v16M4 19h6'/><g transform='translate(11 10) scale(0.55)' stroke-width='2.6'><path d='m9 11-6 6v3h9l3-3'/><path d='m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4'/></g></g></svg>")
+      7 11,
+    text;
+}
+
+html[data-markup-tool='comment'] [data-markup-surface='comment'] {
+  cursor:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke-linecap='round' stroke-linejoin='round'><g stroke='white' stroke-width='3.5'><path d='M5 1v8M1 5h8'/><path d='M11 9h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-5l-3 3v-3h-2a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z'/></g><g stroke='black' stroke-width='1.5'><path d='M5 1v8M1 5h8'/><path d='M11 9h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-5l-3 3v-3h-2a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z'/></g></svg>")
+      5 5,
+    crosshair;
+}

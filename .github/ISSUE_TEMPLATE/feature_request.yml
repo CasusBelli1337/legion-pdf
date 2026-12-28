@@ -1,0 +1,25 @@
+name: Ask for a feature
+description: Something Legion PDF should do, or do better.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues on GitHub are **public**. Describe the job in general terms and never attach a
+        client document or anything confidential.
+  - type: textarea
+    id: job
+    attributes:
+      label: What are you trying to get done?
+      description: The task in your practice, for example "serve a production on a thumb drive with a slip sheet per custodian".
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do it today?
+      description: In Legion PDF or another program, and where it falls short.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?

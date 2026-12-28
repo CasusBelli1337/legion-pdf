@@ -1,0 +1,305 @@
+{
+  "about": "What Legion PDF's Windows installer carries besides npm packages: scripts/third-party-notices.mjs turns this into Part 1 of THIRD-PARTY-NOTICES.txt. 'statement' names a file in scripts/notices/texts/: for the Tesseract libraries it is the Debian project's copyright record for the same upstream project (copied from /usr/share/doc/<package>/copyright by `node scripts/third-party-notices.mjs --refresh-texts`), which carries the upstream copyright lines and licence terms. 'licence' is the SPDX expression.",
+  "components": [
+    {
+      "name": "Electron (with Chromium and Node.js)",
+      "version": "from node_modules/electron",
+      "licence": "MIT; Chromium and Node.js under their own licences",
+      "files": "Legion PDF.exe and every file beside it that is not listed below",
+      "source": "https://github.com/electron/electron",
+      "statement": "The licence texts of Electron, Chromium and every library Chromium includes ship in this folder as LICENSE.electron.txt and LICENSES.chromium.html."
+    },
+    {
+      "name": "Tesseract OCR 5.4.0 (Windows build 5.4.0.20240606 by UB Mannheim)",
+      "licence": "Apache-2.0",
+      "files": "resources/tesseract-win/tesseract.exe, libtesseract-5.dll",
+      "source": "https://github.com/tesseract-ocr/tesseract (Windows build: https://github.com/UB-Mannheim/tesseract)",
+      "statement": "libtesseract5"
+    },
+    {
+      "name": "Tesseract language data (eng and osd models, configs, glyphless font pdf.ttf)",
+      "licence": "Apache-2.0",
+      "files": "resources/tesseract-win/tessdata/",
+      "source": "https://github.com/tesseract-ocr/tessdata (eng.traineddata from tag 4.1.0)",
+      "statement": "libtesseract5"
+    },
+    {
+      "name": "Leptonica",
+      "licence": "BSD-2-Clause",
+      "files": "libleptonica-6.dll",
+      "source": "https://github.com/DanBloomberg/leptonica",
+      "statement": "liblept5"
+    },
+    {
+      "name": "libarchive",
+      "licence": "BSD-2-Clause",
+      "files": "libarchive-13.dll",
+      "source": "https://github.com/libarchive/libarchive",
+      "statement": "libarchive13t64"
+    },
+    {
+      "name": "libb2 (BLAKE2)",
+      "licence": "CC0-1.0",
+      "files": "libb2-1.dll",
+      "source": "https://github.com/BLAKE2/libb2",
+      "statement": "CC0-1.0"
+    },
+    {
+      "name": "Brotli",
+      "licence": "MIT",
+      "files": "libbrotlicommon.dll, libbrotlidec.dll",
+      "source": "https://github.com/google/brotli",
+      "statement": "libbrotli1"
+    },
+    {
+      "name": "bzip2",
+      "licence": "bzip2-1.0.6",
+      "files": "libbz2-1.dll",
+      "source": "https://sourceware.org/bzip2/",
+      "statement": "libbz2-1.0"
+    },
+    {
+      "name": "cairo",
+      "licence": "LGPL-2.1-only OR MPL-1.1",
+      "files": "libcairo-2.dll",
+      "source": "https://gitlab.freedesktop.org/cairo/cairo",
+      "statement": "libcairo2"
+    },
+    {
+      "name": "OpenSSL 3 (libcrypto)",
+      "licence": "Apache-2.0",
+      "files": "libcrypto-3-x64.dll",
+      "source": "https://github.com/openssl/openssl",
+      "statement": "libssl3t64"
+    },
+    {
+      "name": "libdatrie",
+      "licence": "LGPL-2.1-or-later",
+      "files": "libdatrie-1.dll",
+      "source": "https://github.com/tlwg/libdatrie",
+      "statement": "libdatrie1"
+    },
+    {
+      "name": "libdeflate",
+      "licence": "MIT",
+      "files": "libdeflate.dll",
+      "source": "https://github.com/ebiggers/libdeflate",
+      "statement": "libdeflate0"
+    },
+    {
+      "name": "Expat",
+      "licence": "MIT",
+      "files": "libexpat-1.dll",
+      "source": "https://github.com/libexpat/libexpat",
+      "statement": "libexpat1"
+    },
+    {
+      "name": "libffi",
+      "licence": "MIT",
+      "files": "libffi-8.dll",
+      "source": "https://github.com/libffi/libffi",
+      "statement": "libffi8"
+    },
+    {
+      "name": "Fontconfig",
+      "licence": "HPND-sell-variant",
+      "files": "libfontconfig-1.dll",
+      "source": "https://gitlab.freedesktop.org/fontconfig/fontconfig",
+      "statement": "libfontconfig1"
+    },
+    {
+      "name": "FreeType",
+      "licence": "FTL OR GPL-2.0-or-later",
+      "files": "libfreetype-6.dll",
+      "source": "https://gitlab.freedesktop.org/freetype/freetype",
+      "statement": "libfreetype6"
+    },
+    {
+      "name": "GNU FriBidi",
+      "licence": "LGPL-2.1-or-later",
+      "files": "libfribidi-0.dll",
+      "source": "https://github.com/fribidi/fribidi",
+      "statement": "libfribidi0"
+    },
+    {
+      "name": "GCC runtime libraries",
+      "licence": "GPL-3.0-or-later WITH GCC-exception-3.1",
+      "files": "libgcc_s_seh-1.dll, libstdc++-6.dll",
+      "source": "https://gcc.gnu.org/",
+      "statement": "libgcc-s1"
+    },
+    {
+      "name": "giflib",
+      "licence": "MIT",
+      "files": "libgif-7.dll",
+      "source": "https://sourceforge.net/projects/giflib/",
+      "statement": "libgif7"
+    },
+    {
+      "name": "GLib",
+      "licence": "LGPL-2.1-or-later",
+      "files": "libglib-2.0-0.dll, libgio-2.0-0.dll, libgmodule-2.0-0.dll, libgobject-2.0-0.dll",
+      "source": "https://gitlab.gnome.org/GNOME/glib",
+      "statement": "libglib2.0-0t64"
+    },
+    {
+      "name": "Graphite2",
+      "licence": "LGPL-2.1-or-later OR MPL-2.0 OR GPL-2.0-or-later",
+      "files": "libgraphite2.dll",
+      "source": "https://github.com/silnrsi/graphite",
+      "statement": "libgraphite2-3"
+    },
+    {
+      "name": "HarfBuzz",
+      "licence": "MIT",
+      "files": "libharfbuzz-0.dll",
+      "source": "https://github.com/harfbuzz/harfbuzz",
+      "statement": "libharfbuzz0b"
+    },
+    {
+      "name": "GNU libiconv",
+      "licence": "LGPL-2.1-or-later",
+      "files": "libiconv-2.dll",
+      "source": "https://www.gnu.org/software/libiconv/",
+      "statement": "LGPL-2.1"
+    },
+    {
+      "name": "ICU 75",
+      "licence": "Unicode-3.0",
+      "files": "libicudt75.dll, libicuin75.dll, libicuuc75.dll",
+      "source": "https://github.com/unicode-org/icu",
+      "statement": "libicu74"
+    },
+    {
+      "name": "GNU gettext runtime (libintl)",
+      "licence": "LGPL-2.1-or-later",
+      "files": "libintl-8.dll",
+      "source": "https://www.gnu.org/software/gettext/",
+      "statement": "gettext-base"
+    },
+    {
+      "name": "JBIG-KIT",
+      "licence": "GPL-2.0-or-later",
+      "files": "libjbig-0.dll",
+      "source": "https://www.cl.cam.ac.uk/~mgk25/jbigkit/",
+      "statement": "libjbig0"
+    },
+    {
+      "name": "libjpeg-turbo",
+      "licence": "IJG AND BSD-3-Clause AND Zlib",
+      "files": "libjpeg-8.dll",
+      "source": "https://github.com/libjpeg-turbo/libjpeg-turbo",
+      "statement": "libjpeg-turbo8"
+    },
+    {
+      "name": "LERC",
+      "licence": "Apache-2.0",
+      "files": "libLerc.dll",
+      "source": "https://github.com/Esri/lerc",
+      "statement": "liblerc4"
+    },
+    {
+      "name": "LZ4",
+      "licence": "BSD-2-Clause",
+      "files": "liblz4.dll",
+      "source": "https://github.com/lz4/lz4",
+      "statement": "liblz4-1"
+    },
+    {
+      "name": "XZ Utils (liblzma)",
+      "licence": "0BSD (5.6 and later) or public domain (earlier)",
+      "files": "liblzma-5.dll",
+      "source": "https://github.com/tukaani-project/xz",
+      "statement": "liblzma5"
+    },
+    {
+      "name": "OpenJPEG",
+      "licence": "BSD-2-Clause",
+      "files": "libopenjp2-7.dll",
+      "source": "https://github.com/uclouvain/openjpeg",
+      "statement": "libopenjp2-7"
+    },
+    {
+      "name": "Pango",
+      "licence": "LGPL-2.1-or-later",
+      "files": "libpango-1.0-0.dll, libpangocairo-1.0-0.dll, libpangoft2-1.0-0.dll, libpangowin32-1.0-0.dll",
+      "source": "https://gitlab.gnome.org/GNOME/pango",
+      "statement": "libpango-1.0-0"
+    },
+    {
+      "name": "PCRE2",
+      "licence": "BSD-3-Clause WITH PCRE2-exception",
+      "files": "libpcre2-8-0.dll",
+      "source": "https://github.com/PCRE2Project/pcre2",
+      "statement": "libpcre2-8-0"
+    },
+    {
+      "name": "pixman",
+      "licence": "MIT",
+      "files": "libpixman-1-0.dll",
+      "source": "https://gitlab.freedesktop.org/pixman/pixman",
+      "statement": "libpixman-1-0"
+    },
+    {
+      "name": "libpng",
+      "licence": "libpng-2.0",
+      "files": "libpng16-16.dll",
+      "source": "https://github.com/pnggroup/libpng",
+      "statement": "libpng16-16t64"
+    },
+    {
+      "name": "libwebp",
+      "licence": "BSD-3-Clause",
+      "files": "libsharpyuv-0.dll, libwebp-7.dll, libwebpmux-3.dll",
+      "source": "https://chromium.googlesource.com/webm/libwebp",
+      "statement": "libwebp7"
+    },
+    {
+      "name": "libthai",
+      "licence": "LGPL-2.1-or-later",
+      "files": "libthai-0.dll",
+      "source": "https://github.com/tlwg/libthai",
+      "statement": "libthai0"
+    },
+    {
+      "name": "LibTIFF",
+      "licence": "libtiff",
+      "files": "libtiff-6.dll",
+      "source": "https://gitlab.com/libtiff/libtiff",
+      "statement": "libtiff6"
+    },
+    {
+      "name": "mingw-w64 winpthreads",
+      "licence": "MIT AND BSD-3-Clause",
+      "files": "libwinpthread-1.dll",
+      "source": "https://www.mingw-w64.org/",
+      "statement": "winpthreads is part of the mingw-w64 runtime. Its copyright notices and licence terms (MIT, with parts under BSD-3-Clause) are in the file mingw-w64-libraries/winpthreads/COPYING of the mingw-w64 source, https://sourceforge.net/p/mingw-w64/mingw-w64/ci/master/tree/mingw-w64-libraries/winpthreads/COPYING. The text of the MIT licence is in Part 3."
+    },
+    {
+      "name": "Zstandard",
+      "licence": "BSD-3-Clause OR GPL-2.0-only",
+      "files": "libzstd.dll",
+      "source": "https://github.com/facebook/zstd",
+      "statement": "libzstd1"
+    },
+    {
+      "name": "zlib",
+      "licence": "Zlib",
+      "files": "zlib1.dll",
+      "source": "https://zlib.net/",
+      "statement": "zlib1g"
+    },
+    {
+      "name": "NSIS 3.0.4.1 (the installer and uninstaller) and the electron-builder NSIS plugins",
+      "licence": "Zlib (NSIS); LGPL-2.1-or-later (nsis7z, built from 7-Zip); the plugins' own terms for StdUtils, UAC and WinShell",
+      "files": "LegionPDF-<version>-Setup.exe and Uninstall Legion PDF.exe",
+      "source": "https://nsis.sourceforge.io/ (plugins: https://github.com/electron-userland/electron-builder-binaries)",
+      "statement": "7zip"
+    }
+  ],
+  "packagesWithoutLicenceFile": {
+    "lazy-val": "The package declares the MIT licence in its package.json (author Vladimir Krivosheev) and carries no licence file or licence section. Source: https://github.com/develar/lazy-val. Copyright (c) Vladimir Krivosheev. The text of the MIT licence is in Part 3.",
+    "standardwebhooks": "The package declares the MIT licence in its package.json (author Standard Webhooks) and carries no licence file or licence section. Source: https://github.com/standard-webhooks/standard-webhooks. Copyright (c) the Standard Webhooks authors. The text of the MIT licence is in Part 3.",
+    "dingbat-to-unicode": "The package declares the BSD-2-Clause licence in its package.json (author Michael Williamson <mike@zwobble.org>) but carries no licence file. Source: https://github.com/mwilliamson/dingbat-to-unicode\n\nCopyright (c) Michael Williamson\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.\n2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE."
+  }
+}

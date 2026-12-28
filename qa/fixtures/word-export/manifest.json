@@ -1,0 +1,59 @@
+{
+  "pleading-word.pdf": {
+    "producer": "Microsoft Word (Legion CA pleading template, header-table numbers)",
+    "purpose": "caption on 28-line paper, numbered headings, block quote across numbered lines, signature block, footer title",
+    "pages": 4,
+    "wordsPerPage": [252, 389, 402, 94]
+  },
+  "pleading-scan.pdf": {
+    "producer": "print-and-scan of pleading-word (200 dpi grayscale raster, no text layer)",
+    "purpose": "a scanned pleading: the exporter must recognise the text first",
+    "pages": 4,
+    "wordsPerPage": [0, 0, 0, 0]
+  },
+  "pleading-scan-ocr.pdf": {
+    "producer": "pleading-scan with Legion PDF’s own OCR text layer (Tesseract, invisible text)",
+    "purpose": "a scan already made searchable: hidden text becomes editable paragraphs on the grid",
+    "pages": 4,
+    "wordsPerPage": [243, 374, 390, 83]
+  },
+  "filing-mixed.pdf": {
+    "producer": "Microsoft Word (another firm’s template: Word line numbering, Century Schoolbook + Arial, footnotes)",
+    "purpose": "another firm’s filing: ruled caption table, footnotes, running head, signature block, proof of service",
+    "pages": 4,
+    "wordsPerPage": [266, 293, 48, 187]
+  },
+  "deposition-word.pdf": {
+    "producer": "Microsoft Word (court-reporter style: Courier New, 25 numbered lines, one paragraph per line)",
+    "purpose": "transcript Q/A and colloquy on a 25-line grid, then a certificate page without numbers",
+    "pages": 4,
+    "wordsPerPage": [162, 188, 172, 116]
+  },
+  "contents-word.pdf": {
+    "producer": "Microsoft Word (plain letter paper, Times New Roman, no line numbers)",
+    "purpose": "a table of contents and of authorities across leader dots, a heading a tab from its number, blanks to sign drawn as rules",
+    "pages": 2,
+    "wordsPerPage": [100, 85]
+  },
+  "pleading-distilled.pdf": {
+    "producer": "Ghostscript, distilling the PostScript of pleading-word (pdftops, then ps2pdf): untagged",
+    "purpose": "the pleading with no structure tree: paragraphs from geometry alone, pages that run on into each other",
+    "pages": 4,
+    "wordsPerPage": [252, 389, 402, 94]
+  },
+  "letter-word.pdf": {
+    "producer": "Microsoft Word (letter paper, half-inch top margin, a letterhead in three blocks)",
+    "purpose": "a two-page letter: first-page-only text at the paper’s edge, blocks side by side on staggered baselines, a repeating foot",
+    "pages": 2,
+    "wordsPerPage": [529, 453]
+  },
+  "pleading-stamped.pdf": {
+    "producer": "pdf-lib, through the app’s own tools: a typed declaration with exhibits, Bates-stamped, watermarked and page-numbered in the built app",
+    "purpose": "a diagonal CONFIDENTIAL watermark left out with a note, a Bates stamp, and \"Page N of 28\" stamped in the left margin as a page field",
+    "pages": 28,
+    "wordsPerPage": [
+      89, 106, 86, 72, 66, 92, 53, 19, 105, 18, 74, 18, 61, 70, 70, 70, 70, 70, 70, 18, 70, 76, 63,
+      63, 63, 63, 58, 69
+    ]
+  }
+}

@@ -1,0 +1,63 @@
+name: Report a problem
+description: Something in Legion PDF did not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## Do not attach client documents
+
+        Issues on GitHub are **public**. Never attach, paste or describe a client's document, a
+        privileged file, a name, a case number or anything confidential. If the problem needs a
+        file to show it, make a new PDF with made-up content that shows the same thing.
+
+        Found a security problem (for example a redaction that can be undone)? Do not report it
+        here – follow [SECURITY.md](https://github.com/CasusBelli1337/legion-pdf/blob/main/SECURITY.md).
+  - type: checkboxes
+    id: no-client-documents
+    attributes:
+      label: Confidentiality
+      options:
+        - label: This report contains no client document and nothing confidential.
+          required: true
+  - type: input
+    id: version
+    attributes:
+      label: Legion PDF version
+      description: All tools › About Legion PDF shows it.
+      placeholder: '0.10.0'
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you saw, including the exact words of any message.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen again
+      placeholder: |
+        1. Open a PDF made by ...
+        2. Choose ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: A screenshot or a made-up sample PDF can help. Check that it shows nothing confidential.

@@ -1,0 +1,133 @@
+/*
+ * The pdfjs text layer, distilled from pdfjs-dist/web/pdf_viewer.css. Only the
+ * .textLayer rules are copied — importing the whole viewer stylesheet would
+ * drag its :root variables and print rules into the app. Selection takes the
+ * brand colour so it reads in either theme.
+ *
+ * TextLayer positions its spans as percentages of the page box and sizes them
+ * from --font-height x --total-scale-factor, which the page sets to the zoom.
+ */
+
+.textLayer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  z-index: 0;
+  opacity: 1;
+  line-height: 1;
+  text-align: initial;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: CanvasText;
+  --total-scale-factor: 1;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+
+.textLayer :is(span, br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  user-select: text;
+}
+
+.textLayer > :not(.markedContent),
+.textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  --scale-x: 1;
+  --rotate: 0deg;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+
+.textLayer .markedContent {
+  display: contents;
+}
+
+.textLayer span[role='img'] {
+  user-select: none;
+  cursor: default;
+}
+
+.textLayer ::selection {
+  background: color-mix(in srgb, var(--color-brand-500) 40%, transparent);
+}
+
+/*
+ * pdf.js puts a <br> after each line; Chromium paints a selected one as a bar
+ * at the page's left edge. pdf.js's own sheet hides it the same way.
+ */
+.textLayer br::selection {
+  background: transparent;
+}
+
+/*
+ * The drag cover (text-layer-selecting.ts): parked at the bottom with no
+ * height, and stretched over the whole layer – below the spans, unselectable –
+ * while a drag is under way, so a drag that ends over empty paper stays on the
+ * words instead of jumping to the end of the page or the next column.
+ */
+.textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+}
+
+.textLayer.selecting .endOfContent {
+  top: 0;
+}
+
+/*
+ * Text that is on the page but is not the page's words: pleading line numbers
+ * down the margin, the running head, the footer's page number, the Bates
+ * stamp. An attorney dragging over a paragraph means the paragraph, so those
+ * spans are skipped by the selection and, when a stray drag does catch one,
+ * marked in a muted colour instead of the brand highlight. No classification
+ * means no attribute here, and every span behaves exactly as it always has.
+ */
+.textLayer span[data-role]:not([data-role='body']) {
+  user-select: none;
+}
+
+/*
+ * A watermark lies OVER the words. It must not take the press either, or a
+ * drag that starts on a word underneath it would select nothing.
+ */
+.textLayer span[data-role='watermark'] {
+  pointer-events: none;
+}
+
+/*
+ * A caption's ")" column and rules are how its box is drawn, not words: never
+ * selected. And while a drag that began in one block of a side-by-side pair is
+ * under way, the other block is held out of it (caption-drag.ts).
+ */
+.textLayer span[data-side='mark'],
+.textLayer span.heldOut {
+  user-select: none;
+}
+
+/*
+ * A press on a margin number, a running head or a caption mark is a press on
+ * the paper beside the words: it goes through to the layer, which starts the
+ * drag at the line the pointer is level with (drag-start.ts). A press that
+ * landed on the number itself started no selection at all.
+ */
+.textLayer span[data-role]:not([data-role='body']),
+.textLayer span[data-side='mark'] {
+  pointer-events: none;
+}
+
+.textLayer span[data-role]:not([data-role='body'])::selection {
+  background: color-mix(in srgb, var(--color-text-muted) 20%, transparent);
+}

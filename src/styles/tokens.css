@@ -1,0 +1,216 @@
+/*
+ * Legion PDF design tokens.
+ *
+ * Every colour in the app is a CSS variable, so the whole product re-skins from
+ * one attribute on <html>: data-theme="light" (the default — this is what an
+ * attorney a firm sends the app to sees) or data-theme="dark" (the Armory look).
+ * Tailwind 4 reads @theme and emits BOTH the utilities (bg-armory-surface,
+ * text-brand-400, shadow-glow) and the variables those utilities resolve
+ * through, so re-pointing a --color-* below re-paints every component built on
+ * it without touching a single class name.
+ *
+ * Naming:
+ *   armory-*  structural surface ramp — base → surface → elevated →
+ *             interactive, plus canvas (behind the document) and the borders.
+ *   brand-*   the one interactive colour: Legion maroon in light, Armory purple
+ *             in dark. 50–200 are tints, 300–500 read as accent text/marks on
+ *             their own background, 600–700 are the solid button fills.
+ *   text-on-brand  the ONLY text colour allowed on a brand fill. Near-black
+ *             text-primary vanishes on maroon, so buttons must not use it.
+ *   text-on-danger  the same rule for the red status fill, and for exactly the
+ *             same reason: light theme's near-black text-primary on #dc2626
+ *             reads as a rendering fault on the one button that destroys
+ *             evidence ("Destroy and redact"). Both themes keep it near-white
+ *             — the fill is dark red either way.
+ *
+ * @theme carries the LIGHT values because light is the default. The
+ * :root[data-theme='dark'] block below is unlayered, so it outranks Tailwind's
+ * @layer theme and swaps in the Armory values wholesale.
+ */
+
+@theme {
+  /* Backgrounds — Legion light */
+  --color-armory-base: #ffffff;
+  --color-armory-surface: #fafafa;
+  --color-armory-elevated: #ffffff;
+  --color-armory-interactive: #efeff1;
+  /* Behind the document itself: a shade off the page so white paper reads as
+     paper rather than dissolving into the window. */
+  --color-armory-canvas: #f4f4f5;
+
+  /* Borders */
+  --color-armory-border: #e5e5e5;
+  --color-armory-border-strong: #cccccc;
+  --color-armory-focus: #940556;
+  /* The draggable line between a side pane and the page. Four pixels wide, so
+     it takes a quieter colour than a one-pixel border to weigh the same. */
+  --color-armory-splitter: #e5e5e5;
+
+  /* Checkboxes and radio buttons (drawn in index.css, not by the browser): an
+     empty box reads as a box to tick – a clear edge (3:1 or more on every
+     panel surface) around the field colour – and a ticked one is filled with
+     the brand colour. */
+  --color-control-fill: #ffffff;
+  --color-control-border: #767676;
+  /* The slider's filled part. The browser draws the empty part of the track
+     in whatever contrasts with this, so in dark it must be a LIGHT violet –
+     the solid one gave a near-white track on the dark pane. */
+  --color-slider-accent: var(--color-brand-600);
+
+  /* Text */
+  --color-text-primary: #18181b;
+  --color-text-secondary: #52525b;
+  /* 4.6:1 or better on every light surface, hover rows included (WCAG AA). */
+  --color-text-muted: #6b6b74;
+  --color-text-inverse: #ffffff;
+  --color-text-on-brand: #fafafa;
+  --color-text-on-danger: #fafafa;
+
+  /* Brand ramp — Legion deep maroon-purple, hsl(326 94% 19.6%) at 700 */
+  --color-brand-50: #fdf1f7;
+  --color-brand-100: #fbe1ee;
+  --color-brand-200: #f0c2dc;
+  --color-brand-300: #c3227d;
+  --color-brand-400: #ac156b;
+  --color-brand-500: #970c5b;
+  --color-brand-600: #81044b;
+  --color-brand-700: #610338;
+  --color-brand-800: #4b022c;
+  --color-brand-900: #37021f;
+
+  /* Status — identical in both themes: green/amber/red/blue mean one thing. */
+  --color-status-operational: #22c55e;
+  --color-status-maintenance: #f59e0b;
+  --color-status-offline: #ef4444;
+  --color-status-info: #3b82f6;
+
+  /* Semantic */
+  --color-success: #16a34a;
+  --color-warning: #b45309;
+  --color-danger: #dc2626;
+  --color-info: #2563eb;
+
+  /* The update triangle: a true yellow in both themes. Yellow alone vanishes on
+     white paper, so the dark edge (and the exclamation mark) carries the
+     contrast and the fill carries the colour. */
+  --color-update-fill: #fde047;
+  --color-update-edge: #713f12;
+
+  /* E-sign signer accents — four distinguishable hues cycled by signer order,
+     kept clear of the brand ramp and the status colours so a field box never
+     reads as a button or an error. */
+  --color-esign-signer-1: #2563eb;
+  --color-esign-signer-2: #0d9488;
+  --color-esign-signer-3: #d97706;
+  --color-esign-signer-4: #7e22ce;
+
+  /* Lift. Dark uses a purple glow; light uses an honest drop shadow, because a
+     glow on white paper reads as a rendering artefact. Same token either way —
+     the thing it expresses is "this sits above the surface". */
+  --shadow-glow-sm: 0 1px 2px rgb(24 24 27 / 0.06), 0 2px 8px rgb(24 24 27 / 0.06);
+  --shadow-glow: 0 2px 6px rgb(24 24 27 / 0.08), 0 12px 32px rgb(24 24 27 / 0.1);
+  --shadow-glow-lg: 0 4px 12px rgb(24 24 27 / 0.1), 0 24px 60px rgb(24 24 27 / 0.12);
+
+  /* The panel type scale's middle step (components/panel/panel-classes.ts):
+     body text, list rows, buttons and inputs in every panel. 12px is text-xs,
+     14px text-sm (the pane header). */
+  --text-ui: 13px;
+  --text-ui--line-height: 1.25rem;
+
+  /* Typography — bundled locally, never a CDN: the app must work offline */
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+/* Armory dark — the original values, verbatim. */
+:root[data-theme='dark'] {
+  --color-armory-base: #09090b;
+  --color-armory-surface: #111114;
+  --color-armory-elevated: #1a1a1f;
+  --color-armory-interactive: #232329;
+  --color-armory-canvas: #09090b;
+
+  --color-armory-border: #27272a;
+  --color-armory-border-strong: #3f3f46;
+  --color-armory-focus: #8b5cf6;
+  /* Was the border colour: four pixels of it beside the page read as a bar. */
+  --color-armory-splitter: #1c1c21;
+
+  /* The browser's own dark checkbox – grey fill, grey edge – looked disabled.
+     A field-dark box with a clear edge (5.5:1 on the pane) reads as one to tick. */
+  --color-control-fill: #09090b;
+  --color-control-border: #8a8a93;
+  --color-slider-accent: var(--color-brand-400);
+
+  --color-text-primary: #fafafa;
+  --color-text-secondary: #a1a1aa;
+  /* Lifted from #71717a, which fell to 3.2:1 on hover rows: 4.6:1 or better now. */
+  --color-text-muted: #8a8a93;
+  --color-text-inverse: #09090b;
+  --color-text-on-brand: #fafafa;
+  --color-text-on-danger: #fafafa;
+
+  --color-brand-50: #faf5ff;
+  --color-brand-100: #f3e8ff;
+  --color-brand-200: #e9d5ff;
+  --color-brand-300: #d8b4fe;
+  --color-brand-400: #c084fc;
+  --color-brand-500: #a855f7;
+  --color-brand-600: #9333ea;
+  --color-brand-700: #7c3aed;
+  --color-brand-800: #6d28d9;
+  --color-brand-900: #5b21b6;
+
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+  --color-danger: #ef4444;
+  --color-info: #3b82f6;
+
+  --color-esign-signer-1: #60a5fa;
+  --color-esign-signer-2: #2dd4bf;
+  --color-esign-signer-3: #fbbf24;
+  --color-esign-signer-4: #c084fc;
+
+  --shadow-glow-sm: 0 0 10px rgb(139 92 246 / 0.1);
+  --shadow-glow: 0 0 20px rgb(139 92 246 / 0.15);
+  --shadow-glow-lg: 0 0 40px rgb(139 92 246 / 0.2);
+}
+
+/*
+ * The design doc's own names, for hand-written CSS (scrollbars, the text layer)
+ * that has no Tailwind class to hang off. They resolve through the same
+ * variables, so they follow the theme without being restated per theme.
+ */
+:root {
+  --bg-base: var(--color-armory-base);
+  --bg-surface: var(--color-armory-surface);
+  --bg-elevated: var(--color-armory-elevated);
+  --bg-interactive: var(--color-armory-interactive);
+  --bg-canvas: var(--color-armory-canvas);
+
+  --border-default: var(--color-armory-border);
+  --border-strong: var(--color-armory-border-strong);
+  --border-focus: var(--color-armory-focus);
+
+  --text-primary: var(--color-text-primary);
+  --text-secondary: var(--color-text-secondary);
+  --text-muted: var(--color-text-muted);
+  --text-inverse: var(--color-text-inverse);
+
+  --status-operational: var(--color-status-operational);
+  --status-maintenance: var(--color-status-maintenance);
+  --status-offline: var(--color-status-offline);
+  --status-info: var(--color-status-info);
+
+  /* How much a control that cannot be used yet is dimmed ("Open a PDF first").
+     Dimmed, not hidden: the attorney still reads what the tool is. A tool name
+     on the pane stands at 4.6:1 in light and 7.0:1 in dark, its icon at 3:1 or
+     more (at the old 40% the names were 2.5:1 and 3.7:1). */
+  --opacity-disabled: 0.6;
+
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}

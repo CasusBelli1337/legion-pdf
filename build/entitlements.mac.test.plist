@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Test builds signed with no identity only (scripts/mac/sign-app.mjs). An ad hoc signature names no
+  team, so without the second key macOS would not let Legion PDF load its own libraries.
+  A release never carries it: scripts/mac/check-app.mjs refuses one that does.
+-->
+<plist version="1.0">
+  <dict>
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+    <key>com.apple.security.cs.disable-library-validation</key>
+    <true/>
+  </dict>
+</plist>

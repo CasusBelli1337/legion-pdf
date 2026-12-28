@@ -1,0 +1,203 @@
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/500.css';
+@import '@fontsource/jetbrains-mono/600.css';
+@import 'tailwindcss';
+@import './tokens.css';
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--bg-base);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+
+  /* Dense, tactical scrollbars — the app is a document workbench, not a web page. */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  /* No track of its own: a darker strip down the side of a pane, next to the
+     splitter, read as one heavy bar between the pane and the page. */
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--border-default);
+    border-radius: 5px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--border-strong);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--border-focus);
+    outline-offset: 2px;
+  }
+
+  /* The app's checkboxes and radio buttons, drawn from tokens so both themes
+     get a box that reads as one to tick (tokens.css says why). Sizes stay
+     with each control's own classes. The PDF's own form fields
+     (.annotationLayer) keep the look pdf.js gives them. */
+  input:is([type='checkbox'], [type='radio']):not(.annotationLayer *) {
+    appearance: none;
+    display: inline-grid;
+    place-content: center;
+    border: 1px solid var(--color-control-border);
+    border-radius: 3px;
+    background-color: var(--color-control-fill);
+  }
+
+  input[type='radio']:not(.annotationLayer *) {
+    border-radius: 9999px;
+  }
+
+  input:is([type='checkbox'], [type='radio']):not(.annotationLayer *):checked {
+    border-color: var(--color-brand-600);
+    background-color: var(--color-brand-600);
+  }
+
+  input[type='checkbox']:not(.annotationLayer *):checked::before {
+    content: '';
+    width: 0.625rem;
+    height: 0.625rem;
+    background-color: var(--color-text-on-brand);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.5l2.5 2.5 4.5-5.5' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+
+  input[type='radio']:not(.annotationLayer *):checked::before {
+    content: '';
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: 9999px;
+    background-color: var(--color-text-on-brand);
+  }
+
+  input:is([type='checkbox'], [type='radio']):not(.annotationLayer *):disabled {
+    opacity: var(--opacity-disabled);
+  }
+}
+
+/* Unlayered, so it outranks each slider's own accent utility: the browser
+   draws the empty part of the track to contrast with this colour (tokens.css). */
+input[type='range'] {
+  accent-color: var(--color-slider-accent);
+}
+
+@layer utilities {
+  /* A strip that scrolls when it has to without spending 10px of a 36px
+     toolbar on a scrollbar. Shift+wheel and trackpads still scroll it. */
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* The app's one entrance: 150ms, a fade and a 4px settle, never a bounce.
+     A panel's content as it opens or switches tool or tab, and a tooltip. Only
+     the content moves – the pane's width does not, so the page beside it
+     reflows once, not for 150ms. */
+  .panel-enter {
+    animation: panel-enter 150ms ease-out;
+  }
+
+  .tooltip-enter {
+    animation: fade-in 150ms ease-out;
+  }
+
+  /* A job with no count to show (writing the file): a band that moves along
+     the bar (components/progress-bar.tsx). */
+  .progress-indeterminate {
+    width: 35%;
+    animation: progress-slide 1.2s ease-in-out infinite;
+  }
+
+  /* The home screen on a very large window: everything on it (type, cards,
+     gaps) grows with the centre's width from 1,700px, up to an eighth larger,
+     so it stops reading as a small island at 2560 – but it never stretches
+     into long lines. Measured against the home screen's own container. */
+  .home-scale {
+    zoom: clamp(1, calc(100cqw / 1700px), 1.125);
+  }
+
+  /* Status/readout label: mono, uppercase, tracked — badges and footers only. */
+  .readout {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+}
+
+@keyframes panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+/* Motion is decoration here, never information: the phase name says what is
+   happening, so reduced motion gets a steady bar and no sliding or pulsing. */
+@media (prefers-reduced-motion: reduce) {
+  .progress-indeterminate {
+    width: 100%;
+    opacity: 0.5;
+    animation: none;
+  }
+
+  .animate-pulse,
+  .animate-spin,
+  .panel-enter,
+  .tooltip-enter {
+    animation: none;
+  }
+
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
