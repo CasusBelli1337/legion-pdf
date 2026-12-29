@@ -18,6 +18,7 @@
 
 import type { OpResult, ReplaceTextDetail, ReplaceTextOptions } from '@shared/types';
 import { finish, loadPdf } from '../ops/pdf-io';
+import { privatizePageContents } from '../stamps/page-contents';
 import { drawPlan } from './emit-text';
 import { decoderFor, readPageText, type PageText } from './inspect-text';
 import { appendToPage, placeInStream } from './place-text';
@@ -172,6 +173,8 @@ async function rewrite(
   const contentBefore = pageText.joined.bytes;
   const { edits, survivors, hidden } = removalOf(pageText, plan);
   const removed = edits.reduce((total, edit) => total + edit.glyphsRemoved, 0);
+  // Setting a built-in face can wrap the page's list of instructions, in place.
+  privatizePageContents(pageText.page);
   const drawing = drawPlan(pageText, plan);
   const placed = inPlace && placeInStream(pageText, plan, drawing, edits);
   const words = { oldText: plan.found.block.text, newText: options.text };

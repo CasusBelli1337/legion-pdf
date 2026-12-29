@@ -36,7 +36,7 @@ describe('fillFormFields', () => {
       ],
     });
 
-    expect(result.detail).toEqual({ requested: 4, applied: 4 });
+    expect(result.detail).toMatchObject({ requested: 4, applied: 4 });
     expect(result.pagesOut).toBe(1);
 
     const reopened = await PDFDocument.load(result.bytes, { updateMetadata: false });
@@ -45,6 +45,18 @@ describe('fillFormFields', () => {
     expect(form.getCheckBox('requests.definitions').isChecked()).toBe(true);
     expect(form.getRadioGroup('party.role').getSelected()).toBe('defendant');
     expect(form.getDropdown('court.county').getSelected()).toEqual(['Santa Clara']);
+  });
+
+  it('says where every box of the answered fields is, on each page that shows one', async () => {
+    const document = await PDFDocument.load(await makeFormPdf());
+    const second = document.addPage([612, 792]);
+    const at = { x: 72, y: 500, width: 200, height: 20, borderWidth: 0 };
+    document.getForm().getTextField('party.name').addToPage(second, at);
+    const { detail } = await fillFormFields(await document.save(), {
+      values: [{ name: 'party.name', value: 'Violet Dune' }],
+    });
+    expect(detail.areas.map(({ page }) => page)).toEqual([1, 2]);
+    expect(detail.areas[1]?.rect).toEqual({ x: 72, y: 500, width: 200, height: 20 });
   });
 
   it('unchecking a box and clearing a text field both stick', async () => {

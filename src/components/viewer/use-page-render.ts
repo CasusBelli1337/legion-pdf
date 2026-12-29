@@ -24,6 +24,7 @@ import type { RenderTask } from 'pdfjs-dist';
 import { PageTooLargeError } from '../../lib/page-guard';
 import { AnnotationMode } from '../../lib/pdfjs';
 import type { PDFDocumentProxy } from '../../lib/pdfjs';
+import { forgetPage, notePageShown } from '../../features/page-moves/pages-now';
 import { drawAnnotationLayer } from './annotation-layer-draw';
 import { canvasRatioFor } from './canvas-budget';
 import { toTransformMatrix } from './page-geometry';
@@ -77,8 +78,22 @@ interface Drawing {
   text: TextLayer | null;
   /** Takes the drag cover back off the text layer (./text-layer-selecting). */
   unguard: (() => void) | null;
+  /** Says that what is on this page is about to be drawn again (`#seam:page-moves`). */
+  unshow: (() => void) | null;
   /** Widget appearance canvases the page render emits for the form layer. */
   canvasMap: Map<string, HTMLCanvasElement>;
+}
+
+export function newDrawing(): Drawing {
+  return {
+    cancelled: false,
+    painted: false,
+    task: null,
+    text: null,
+    unguard: null,
+    unshow: null,
+    canvasMap: new Map(),
+  };
 }
 
 type PageProxy = Awaited<ReturnType<PDFDocumentProxy['getPage']>>;
@@ -140,8 +155,27 @@ async function drawTextLayer(
   tagTextSpans(drawing.text.textDivs, source.items, options.page);
   applyTextRoles(container, options.roles);
   drawing.unguard = guardTextSelection(container);
+  if (options.document !== null)
+    drawing.unshow = notePageShown(options.docId, options.page, options.document);
   // A selection that runs through this page is drawn on it now that its text is here.
   showHeldSelection();
+}
+
+/**
+ * Text that fails never comes, and the page is as shown as it will ever be: boxes
+ * can be drawn on it. The old words go, for they are not what the picture says.
+ */
+export async function drawTextOrNone(...drawingOf: Parameters<typeof drawTextLayer>) {
+  const [{ docId, document, page, textRef }, drawing] = drawingOf;
+  try {
+    await drawTextLayer(...drawingOf);
+  } catch (error) {
+    if (!drawing.cancelled && document !== null) {
+      textRef.current?.replaceChildren();
+      drawing.unshow = notePageShown(docId, page, document, false);
+    }
+    throw error;
+  }
 }
 
 /** Form widgets go on last — they sit above the text layer and need its zoom. */
@@ -185,20 +219,13 @@ interface DrawnState {
 const NOTHING_DRAWN: DrawnState = { key: '', status: 'rendering', painted: false };
 
 export function usePageRender(options: PageRenderOptions): PageRenderState {
-  const { controller, document, elementRef, page, roles, textRef, zoom } = options;
+  const { controller, docId, document, elementRef, page, roles, textRef, zoom } = options;
   const [drawn, setDrawn] = useState<DrawnState>(NOTHING_DRAWN);
   const key = `${page}:${zoom}`;
 
   useEffect(() => {
     if (document === null) return;
-    const drawing: Drawing = {
-      cancelled: false,
-      painted: false,
-      task: null,
-      text: null,
-      unguard: null,
-      canvasMap: new Map(),
-    };
+    const drawing = newDrawing();
     const settle = (status: PageRenderStatus): void =>
       setDrawn((current) => ({ key, status, painted: current.painted || drawing.painted }));
 
@@ -213,7 +240,7 @@ export function usePageRender(options: PageRenderOptions): PageRenderState {
         element: elementRef.current,
       });
       settle('ready');
-      await drawTextLayer(options, drawing, result.page, viewport);
+      await drawTextOrNone(options, drawing, result.page, viewport);
       await drawFormWidgets(options, drawing, result.page, viewport);
     }
 
@@ -229,12 +256,16 @@ export function usePageRender(options: PageRenderOptions): PageRenderState {
       drawing.task?.cancel();
       drawing.text?.cancel();
       drawing.unguard?.();
+      drawing.unshow?.();
       controller.clearGeometry(page);
     };
     // The refs and the buffers are stable for the life of one page component;
     // `roles` is re-applied by the effect below when it lands after the draw.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [controller, document, page, zoom]);
+
+  // After the cleanup above: a page that is drawn again is still here, one that left is not.
+  useEffect(() => () => forgetPage(docId, page), [docId, page]);
 
   // A classification that arrives after the text layer is already on screen.
   useEffect(() => applyTextRoles(textRef.current, roles), [roles, textRef, drawn.painted]);

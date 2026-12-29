@@ -17,6 +17,7 @@
  */
 
 import type { SignatureRemoval } from '@shared/signed-pdf';
+import { refresh } from '@renderer/app/document-work';
 import { useAppStore } from '@renderer/app/store';
 import { isPartlyLost } from '@renderer/app/undo-actions';
 import { takenBackLine } from './signed-messages';
@@ -78,6 +79,11 @@ async function takeBack(docId: string, priorMark: number | undefined): Promise<v
 
 /** True once the changed document is in a new file and the tab points at it. */
 async function saveCopy(docId: string): Promise<boolean> {
+  // Not the whole save path, which waits for the very change this question is about. The window
+  // reads that change first: marks are only applied to the version main holds.
+  await refresh(docId);
+  const { redactionGate } = await import('@renderer/app/save-gates');
+  if (!(await redactionGate(docId))) return false;
   const saved = await window.librarius.file.saveAs(docId);
   if (saved === null) return false;
   useAppStore.getState().replaceSession(await window.librarius.file.read(docId));

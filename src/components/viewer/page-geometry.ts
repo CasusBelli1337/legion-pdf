@@ -63,6 +63,23 @@ export function applyInverseTransform(transform: TransformMatrix, point: ClientP
   return { x: (x * d - y * c) / determinant, y: (y * a - x * b) / determinant };
 }
 
+/**
+ * The transform as the page really stands on screen. A page wider than the window is
+ * squeezed into it, and one whose size is not known yet stands in page 1's: its picture
+ * fills the box it is given, so a point is mapped through that box. Mapped through the
+ * size the page was drawn for, a redaction box landed beside the word it was drawn over.
+ */
+export function shownTransform(
+  { size, scale, transform }: PageGeometry,
+  rect: Pick<Box, 'width' | 'height'>
+): TransformMatrix {
+  const across = rect.width / (size.width * scale);
+  const down = rect.height / (size.height * scale);
+  if (!(across > 0 && down > 0)) return transform;
+  const [a, b, c, d, e, f] = transform;
+  return [a * across, b * down, c * across, d * down, e * across, f * down];
+}
+
 /** Viewport (client) coordinates to PDF points, given the page's current rect. */
 export function clientToPdfPoint(
   transform: TransformMatrix,

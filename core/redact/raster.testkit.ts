@@ -7,6 +7,10 @@
  * exactly what the engine is supposed to reject.
  */
 
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { rasterFrame } from '@shared/raster-frame';
+import { applyRedactions } from './apply';
+
 import type { PdfRect } from '@shared/types';
 import { displaySize } from '@core/ocr';
 import { makePng } from '@core/ocr/png-fixture.testkit';
@@ -46,4 +50,27 @@ export function pixelAt(png: Uint8Array, x: number, y: number): [number, number,
   const offset = (y * decoded.widthPx + x) * decoded.channels;
   const read = (channel: number): number => decoded.samples[offset + channel] ?? -1;
   return decoded.channels >= 3 ? [read(0), read(1), read(2)] : [read(0), read(0), read(0)];
+}
+
+/** Pair a synthetic or Poppler test image with the source page as pdf.js sees it. */
+export async function applyWithFixture(
+  ...[bytes, options, ports]: Parameters<typeof applyRedactions>
+) {
+  return applyRedactions(bytes, options, {
+    ...ports,
+    rasterize: async (number, dpi) => {
+      const raster = await ports.rasterize(number, dpi);
+      const task = getDocument({ data: new Uint8Array(bytes), verbosity: 0 });
+      try {
+        const page = await (await task.promise).getPage(number);
+        const frame = rasterFrame(page, page.getViewport({ scale: dpi / 72 }));
+        // Poppler rounds the last fraction of a pixel on Letter down.
+        if (Math.abs(frame.viewport.height - raster.heightPx) < 1e-9)
+          frame.viewport.height = raster.heightPx;
+        return { ...raster, frame };
+      } finally {
+        await task.destroy();
+      }
+    },
+  });
 }

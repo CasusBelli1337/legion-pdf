@@ -62,6 +62,7 @@ const redactionBox = z.strictObject({
   page,
   rect,
   sourceMatch: textMatch.optional(),
+  made: z.strictObject({ revision: count, page }),
 });
 
 const terms = z.array(freeText).max(MAX_BOXES);
@@ -72,6 +73,7 @@ const redactApply = z.strictObject({
   reOcr: flag,
   verifyStrings: terms,
   keepQuotingComments: flag.optional(),
+  revision: count,
 });
 
 const reportRequest = z.strictObject({

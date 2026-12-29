@@ -56,6 +56,11 @@ vi.mock('./signed-confirm-host', () => ({ askAboutSignature }));
 const saveActiveAs = vi.fn(async () => undefined);
 vi.mock('@renderer/app/document-actions', () => ({ saveActiveAs }));
 
+const redactionGate = vi.fn(async (_docId: string) => true);
+vi.mock('@renderer/app/save-gates', () => ({
+  redactionGate: (docId: string) => redactionGate(docId),
+}));
+
 const { afterSignedChange, signedSaveGate } = await import('./signed-gate');
 const { CHANGE_TAKEN_BACK } = await import('./signed-messages');
 const { hasAnswered, useSignedStore } = await import('./signed-store');
@@ -125,6 +130,18 @@ describe('after a change to a signed document', () => {
     expect(file.saveAs).toHaveBeenCalledWith('doc-1');
     expect(file.undo).not.toHaveBeenCalled();
     expect(hasAnswered('doc-1')).toBe(true);
+  });
+
+  it('"Save a copy" writes nothing until the redaction marks have been asked about', async () => {
+    answers = ['copy', 'cancel'];
+    redactionGate.mockImplementationOnce(async () => {
+      // Of the version the change made: applying marks to any other is refused.
+      expect(file.read).toHaveBeenCalledTimes(1);
+      return false;
+    });
+    await expect(afterSignedChange('doc-1', 4)).rejects.toThrow(CHANGE_TAKEN_BACK);
+    expect(redactionGate).toHaveBeenCalledWith('doc-1');
+    expect(file.saveAs).not.toHaveBeenCalled();
   });
 
   it('asks again when the Save As dialog is backed out of', async () => {

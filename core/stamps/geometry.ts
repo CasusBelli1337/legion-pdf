@@ -12,13 +12,15 @@
  * makes drawn ink read the right way up once the reader turns the paper.
  */
 
+import { pageRotation as normalizeRotation } from '../page-frame';
 import type { Alignment, Corner, ExhibitPosition, PageSize, PdfPoint } from '@shared/types';
 
 /** A page's stored size, its quarter turn, and the size the reader shows. */
 export interface PageFrame {
-  /** MediaBox size, rotation NOT applied. */
+  /** Visible size in physical points, rotation NOT applied. */
   media: PageSize;
-  /** MediaBox bottom-left. Usually (0,0), but scanners do produce other origins. */
+  userUnit: number;
+  /** Visible bottom-left in user space. Usually (0,0), but scanners do produce other origins. */
   origin: PdfPoint;
   /** /Rotate, normalized to 0, 90, 180, or 270. */
   rotation: number;
@@ -26,16 +28,19 @@ export interface PageFrame {
   visual: PageSize;
 }
 
-/** Any /Rotate value (negative, 450, 89.6) as one of 0, 90, 180, 270. */
-export function normalizeRotation(angle: number): number {
-  return (((Math.round(angle / 90) * 90) % 360) + 360) % 360;
-}
+export { normalizeRotation };
 
-export function frameOf(media: PageSize, angle: number, origin?: PdfPoint): PageFrame {
+export function frameOf(
+  media: PageSize,
+  angle: number,
+  origin?: PdfPoint,
+  userUnit = 1
+): PageFrame {
   const rotation = normalizeRotation(angle);
   const quarterTurned = rotation === 90 || rotation === 270;
   return {
     media,
+    userUnit,
     origin: origin ?? { x: 0, y: 0 },
     rotation,
     visual: quarterTurned
@@ -48,7 +53,10 @@ export function frameOf(media: PageSize, angle: number, origin?: PdfPoint): Page
 export function toUserSpace(frame: PageFrame, point: PdfPoint): PdfPoint {
   const { width, height } = frame.media;
   const turned = rotateIntoMedia(frame.rotation, point, width, height);
-  return { x: turned.x + frame.origin.x, y: turned.y + frame.origin.y };
+  return {
+    x: turned.x / frame.userUnit + frame.origin.x,
+    y: turned.y / frame.userUnit + frame.origin.y,
+  };
 }
 
 function rotateIntoMedia(
@@ -72,7 +80,10 @@ function rotateIntoMedia(
 /** The inverse of `toUserSpace` — a stored point as the reader sees it. */
 export function toVisualSpace(frame: PageFrame, point: PdfPoint): PdfPoint {
   const { width, height } = frame.media;
-  const local = { x: point.x - frame.origin.x, y: point.y - frame.origin.y };
+  const local = {
+    x: (point.x - frame.origin.x) * frame.userUnit,
+    y: (point.y - frame.origin.y) * frame.userUnit,
+  };
   switch (frame.rotation) {
     case 90:
       return { x: local.y, y: width - local.x };

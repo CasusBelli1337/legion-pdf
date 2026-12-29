@@ -11,13 +11,15 @@
  * number is deliberately small: when in doubt, a mark is visible.
  */
 
-import type { PdfRect } from '@shared/types';
+import { pageRotation } from '../page-frame';
+import type { RasterFrame, PdfRect } from '@shared/types';
 
 /** At or below this many of 255 levels, in every channel, a difference is not a visible one. */
 export const UNSEEABLE_LEVELS = 2;
 
 /** A decoded picture of a page: 8-bit samples, row by row. */
 export interface PagePicture {
+  frame?: RasterFrame;
   widthPx: number;
   heightPx: number;
   /** 1 = gray, 2 = gray+alpha, 3 = RGB, 4 = RGBA. */
@@ -128,6 +130,7 @@ export function marksIn(found: Difference, box: PixelBox): number {
 
 /** How a page sits in its picture: the visible page, its /Rotate, and the picture's size. */
 export interface PageFrame {
+  scale?: number;
   /** The visible page: the crop box within the media box, user space. */
   crop: PdfRect;
   /** 0, 90, 180 or 270: the page's /Rotate, clockwise. */
@@ -136,20 +139,15 @@ export interface PageFrame {
   heightPx: number;
 }
 
-function turned(frame: PageFrame): 0 | 90 | 180 | 270 {
-  const quarter = ((Math.round(frame.rotation / 90) % 4) + 4) % 4;
-  return ([0, 90, 180, 270] as const)[quarter] ?? 0;
-}
-
 /** One corner of user space as a (fractional) pixel position, the way pdf.js turns the page. */
 function toPixel(frame: PageFrame, x: number, y: number): { px: number; py: number } {
   const { crop } = frame;
   const right = crop.x + crop.width;
   const top = crop.y + crop.height;
-  const rotation = turned(frame);
+  const rotation = pageRotation(frame.rotation);
   const sideways = rotation === 90 || rotation === 270;
-  const scaleX = frame.widthPx / (sideways ? crop.height : crop.width);
-  const scaleY = frame.heightPx / (sideways ? crop.width : crop.height);
+  const scaleX = frame.scale ?? frame.widthPx / (sideways ? crop.height : crop.width);
+  const scaleY = frame.scale ?? frame.heightPx / (sideways ? crop.width : crop.height);
   if (rotation === 0) return { px: (x - crop.x) * scaleX, py: (top - y) * scaleY };
   if (rotation === 90) return { px: (y - crop.y) * scaleX, py: (x - crop.x) * scaleY };
   if (rotation === 180) return { px: (right - x) * scaleX, py: (y - crop.y) * scaleY };

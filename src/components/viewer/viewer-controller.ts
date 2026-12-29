@@ -14,6 +14,7 @@ import {
   type Box,
   type ClientPoint,
   type PageGeometry,
+  shownTransform,
 } from './page-geometry';
 import { PageTooLargeError } from '../../lib/page-guard';
 import type { SearchSurvey, SurveyOptions } from './document-survey';
@@ -156,13 +157,15 @@ export class ViewerController {
   clientToPdf(page: number, point: ClientPoint): PdfPoint | null {
     const geometry = this.#geometry.get(page);
     if (geometry?.element == null) return null;
-    return clientToPdfPoint(geometry.transform, boxOf(geometry.element), point);
+    const box = boxOf(geometry.element);
+    return clientToPdfPoint(shownTransform(geometry, box), box, point);
   }
 
   pdfToClient(page: number, point: PdfPoint): ClientPoint | null {
     const geometry = this.#geometry.get(page);
     if (geometry?.element == null) return null;
-    return pdfToClientPoint(geometry.transform, boxOf(geometry.element), point);
+    const box = boxOf(geometry.element);
+    return pdfToClientPoint(shownTransform(geometry, box), box, point);
   }
 
   /** Where a PDF-space rectangle sits on screen, or null while its page is not mounted. */

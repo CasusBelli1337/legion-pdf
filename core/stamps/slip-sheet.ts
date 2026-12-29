@@ -12,6 +12,7 @@
  * always been drawn — a plain 36pt label in the middle of the paper.
  */
 
+import { uprightSheet, visibleSize } from '@core/page-frame';
 import type { PDFFont } from 'pdf-lib';
 import type {
   OpResult,
@@ -23,7 +24,7 @@ import type {
 import { addOutlineEntry } from '../ops/bookmarks';
 import { finish, loadPdf } from '../ops/pdf-io';
 import { frameOf, stampAnchor, type BoxSize } from './geometry';
-import { embedFont, pageFrame, STAMP_FONT } from './ink';
+import { embedFont, STAMP_FONT } from './ink';
 import { drawLabel, measureLabel, LABEL_PADDING, type LabelMetrics } from './label-box';
 
 const LABEL_SIZE = 36;
@@ -52,13 +53,6 @@ function assertOptions(options: SlipSheetOptions, pageCount: number): void {
       `A slip sheet goes in at position 1 through ${pageCount + 1}, not ${options.atPage}.`
     );
   }
-}
-
-/** The displayed size of the page the sheet lands in front of (or behind, at the end). */
-function neighbourSize(sizes: readonly PageSize[], index: number): PageSize {
-  const size = sizes[index] ?? sizes[sizes.length - 1];
-  if (size === undefined) throw new Error('The document has no page to match the size of.');
-  return size;
 }
 
 /**
@@ -95,13 +89,13 @@ export async function insertSlipSheet(
   const pagesIn = document.getPageCount();
   assertOptions(options, pagesIn);
 
-  const sizes = document.getPages().map((page) => pageFrame(page).visual);
-  const size = neighbourSize(sizes, options.atPage - 1);
+  const size = visibleSize(document.getPage(Math.min(options.atPage, pagesIn) - 1));
   const font = await embedFont(document, STAMP_FONT);
   const label = options.label.trim();
   const bordered = options.bordered ?? false;
 
   const sheet = document.insertPage(options.atPage - 1, [size.width, size.height]);
+  uprightSheet(sheet, size);
   const frame = frameOf(size, 0);
   const fontSize = fittedSize(
     font,

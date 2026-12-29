@@ -4,6 +4,7 @@
  * poppler stands in for the renderer's canvas, as in tesseract-e2e.test.ts.
  */
 
+import { applyWithFixture as applyRedactions } from '@core/redact/raster.testkit';
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -14,8 +15,8 @@ import { PDFDict, PDFName, PDFDocument } from 'pdf-lib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { RedactApplyOptions } from '@shared/types';
 import { parseHocr } from '@core/ocr';
+import { nodeRenderPort } from '@core/ops/scrub-render.testkit';
 import {
-  applyRedactions,
   countEachOccurrence,
   decodePng,
   pdfRectToPixels,
@@ -169,6 +170,7 @@ beforeAll(async () => {
   const source = join(workspace, 'source.pdf');
   await writeFile(source, marked.bytes);
   outcome = await applyRedactions(marked.bytes, optionsFor(marked), {
+    render: nodeRenderPort,
     rasterize: (page) => photograph(source, page),
   });
   const { burned, result } = outcome;

@@ -4,12 +4,14 @@
  * Keeping the wiring here leaves the component itself as plain layout.
  */
 
+import { useEffect } from 'react';
 import type { RefObject } from 'react';
 import type { Virtualizer } from '@tanstack/react-virtual';
 import type { DocumentSession } from '@shared/types';
 import { useAppStore } from '../../app/store';
 import type { PDFDocumentProxy } from '../../lib/pdfjs';
 import { useFormSession } from '../../features/forms/form-session';
+import { noteLoaded } from '../../features/page-moves/pages-now';
 import { usePageRoles, type PageRoles } from './page-classification';
 import { usePdfDocument } from './pdf-document-cache';
 import type { FitMode } from './tab-view-state';
@@ -69,6 +71,12 @@ export function useViewerState(
     isReady,
   });
   useDocumentSearch(document, controller);
+  // After the search is attached, so a search that is let through reads this version.
+  const { id: docId, bytes } = session;
+  useEffect(
+    () => (document === null || isLoading ? undefined : noteLoaded(docId, bytes, document)),
+    [bytes, docId, document, isLoading]
+  );
   useFormSession(document, session.id);
 
   return {

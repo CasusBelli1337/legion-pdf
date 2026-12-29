@@ -76,6 +76,7 @@ function session(overrides: Partial<DocumentSession> = {}): DocumentSession {
     bytes: new Uint8Array([1, 2, 3]),
     pageCount: 4,
     dirty: false,
+    revision: 0,
     ...overrides,
   };
 }

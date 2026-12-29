@@ -8,6 +8,7 @@
  * not come out on the copy that gets filed or served.
  */
 
+import { shownFrame } from '@core/page-frame';
 import { randomUUID } from 'node:crypto';
 import { PDFHexString, PDFName, PDFString } from 'pdf-lib';
 import type { PDFDocument, PDFPage, PDFRef } from 'pdf-lib';
@@ -45,7 +46,7 @@ function writeNote(
   fields: NoteFields
 ): PDFRef {
   const { context } = document;
-  const box = page.getCropBox();
+  const box = shownFrame(page).crop;
   const rect = iconRect(box, at);
   const stamp = PDFString.fromDate(fields.now);
   const note = context.obj({
@@ -94,7 +95,7 @@ export async function addComment(
   assertNotePage(options.page, pagesIn);
   const text = assertNoteText(options.text);
   const page = document.getPage(options.page - 1);
-  assertPointOnPage(options.at, page.getCropBox(), options.page);
+  assertPointOnPage(options.at, shownFrame(page).crop, options.page);
 
   const notesBefore = noteEntries(document).length;
   const author = options.author.trim();

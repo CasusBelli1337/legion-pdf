@@ -4,7 +4,7 @@
  * lane owns a file of its own.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -287,5 +287,37 @@ describe('a fix that finishes the change before it (a bookmark after the edit th
     expect(store.undoState(docId).undoMark).not.toBe(mark);
     await store.undo(docId);
     expect(store.session(docId).pageCount).toBe(4);
+  });
+});
+
+/** A redaction trusts `revision` to say which pages its marks are on. */
+describe('the version number of a document', () => {
+  it('goes up with every change, Undo and Redo included, and never comes back', async () => {
+    const { docId } = await openAndEdit();
+    expect(store.session(docId).revision).toBe(1);
+    await store.undo(docId);
+    await store.redo(docId);
+    expect(store.session(docId).revision).toBe(3);
+  });
+
+  it('is never ahead of the news that the pages moved', async () => {
+    const seen: string[] = [];
+    const reading = vi.fn();
+    const slow: DocStore = new DocStore({
+      recentFilePath: join(workDir, 'state', 'recent.json'),
+      readPageFacts: async (bytes) => {
+        reading();
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return {
+          pageCount: (await PDFDocument.load(bytes)).getPageCount(),
+          pagesTooLargeToDraw: [],
+        };
+      },
+      onPagesMoved: (id) => seen.push(`moved at ${slow.session(id).revision}`),
+    });
+    const { id } = await slow.adopt(await makePdf(2), 'Dune.pdf');
+    reading.mockImplementation(() => seen.push(`read at ${slow.session(id).revision}`));
+    await slow.setBytes(id, await makePdf(2), undefined, undefined, [2, 1]);
+    expect(seen).toEqual(['read at 0', 'moved at 1']);
   });
 });

@@ -5,6 +5,7 @@
  * A document that cannot be read for this is exported as it is, and said.
  */
 
+import { shownFrame } from '@core/page-frame';
 import {
   inDoubtNote,
   leftOutNote,
@@ -14,7 +15,7 @@ import {
 import { loadPdf } from '@core/ops/pdf-io';
 import { bookOf } from '@core/ops/scrub-render-book';
 import { unseenGlyphs } from '@core/ops/scrub-text-unseen';
-import type { PageLayout, PdfRect } from '@shared/types';
+import type { PageLayout, PdfPoint, PdfRect } from '@shared/types';
 import type { UnseenPage } from '@shared/unseen-text';
 import { asUnseenPage, unreadablePage } from './unseen-reader';
 
@@ -44,25 +45,30 @@ export async function unseenPagesOf(bytes: Uint8Array): Promise<UnseenPage[]> {
   }
 }
 
-/** Where each page's layout is measured from: the visible corner (crop box within media box). */
-async function originsOf(bytes: Uint8Array): Promise<{ x: number; y: number }[]> {
-  const document = await loadPdf(bytes).catch(() => null);
-  return (document?.getPages() ?? []).map((page) => {
-    const crop = page.getCropBox();
-    const media = page.getMediaBox();
-    return { x: Math.max(crop.x, media.x), y: Math.max(crop.y, media.y) };
-  });
+/**
+ * Where a page's layout is measured from: the visible corner (crop box within
+ * media box). Measured when a page is exported, so one page whose boxes make
+ * no sense does not stop an export of the others.
+ */
+async function cornerFinder(bytes: Uint8Array): Promise<(page: number) => PdfPoint> {
+  const pages = (await loadPdf(bytes).catch(() => null))?.getPages() ?? [];
+  return (number) => {
+    const page = pages[number - 1];
+    if (page === undefined) return { x: 0, y: 0 };
+    const { x, y } = shownFrame(page).crop;
+    return { x, y };
+  };
 }
 
 export async function readUnseen(bytes: Uint8Array): Promise<UnseenPages> {
   const found = await unseenPagesOf(bytes);
-  const origins = await originsOf(bytes);
+  const originOf = await cornerFinder(bytes);
   const boxes = new Map(found.map((page) => [page.page, page.boxes]));
   const doubts = new Map(found.map((page) => [page.page, page.doubtful]));
   return {
     boxesOn: (page) => boxes.get(page) ?? NONE,
     doubtfulOn: (page) => doubts.get(page) ?? NONE,
-    originOf: (page) => origins[page - 1] ?? { x: 0, y: 0 },
+    originOf,
     unchecked: found.filter((page) => page.unreadable).map((page) => page.page),
   };
 }

@@ -1,3 +1,4 @@
+// #seam:marks-ask-first
 /**
  * Everything that has to be settled BEFORE a document is written to disk.
  *
@@ -22,15 +23,23 @@
 import { commitFormValuesFor } from '../features/forms/save-filling';
 import { flattenSignaturesFor } from '../features/signature/save-flattening';
 import type { Departure } from '../features/redact/exit-messages';
-import { hasPendingMarks } from '../features/redact/redaction-store';
+import { hasPendingMarks, pendingMarkCount } from '../features/redact/redaction-store';
 import { signedSaveGate } from '../features/signed/signed-gate';
 import { commitOpenParagraph } from '../features/stamps/panel-request';
 import { describeError } from '@renderer/lib/describe-error';
 import { whenSettled } from './document-work';
 import { useAppStore } from './store';
 
+const MARKS_CLEARED_BY_ANSWERS =
+  'Nothing was saved. Your form answers were written into the document, and redaction marks over ' +
+  'them were removed. Mark the answers again, or save again to keep the document as it is.';
+
 /** A gate that cannot be asked is never taken as permission to save. */
-async function redactionGate(docId: string, leaving: Departure | null): Promise<boolean> {
+export async function redactionGate(
+  docId: string,
+  leaving: Departure | null = null
+): Promise<boolean> {
+  if (!hasPendingMarks(docId)) return true;
   try {
     // Loaded only when there is something to ask about: the gate reaches pdfjs
     // and React DOM, and the ordinary save — which every document takes — must
@@ -70,10 +79,16 @@ export async function runSaveGates(
   // and the flatten/redact steps that follow work on the committed bytes.
   // A paragraph still open in the editor is typed work too; a refused edit holds the save.
   if (!(await commitOpenParagraph())) return false;
+  const drawn = pendingMarkCount(docId);
   if (!(await commitFormValuesFor(docId))) return false;
+  // Writing an answer clears a mark drawn over it. With the mark gone the question
+  // about marks would not be asked, and the file would be saved unredacted.
+  if (pendingMarkCount(docId) < drawn) {
+    useAppStore.getState().setError(MARKS_CLEARED_BY_ANSWERS, docId);
+    return false;
+  }
   if (!(await flattenSignaturesFor(docId))) return false;
   // After the steps above: they are what can take a digital signature out at save time.
   if (!(await signedSaveGate(docId))) return false;
-  if (!hasPendingMarks(docId)) return true;
   return redactionGate(docId, leaving);
 }

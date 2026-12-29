@@ -67,7 +67,10 @@ export function registerEditHandlers({ store }: IpcContext): void {
       options: ReplaceTextOptions
     ): Promise<OpResult<ReplaceTextDetail>> => {
       const result = await replaceText(store.bytes(docId), options);
-      if (options.dryRun !== true) await store.setBytes(docId, result.bytes, TEXT_EDIT_TAG);
+      if (options.dryRun !== true) {
+        const touched = [options.page];
+        await store.setBytes(docId, result.bytes, TEXT_EDIT_TAG, undefined, undefined, touched);
+      }
       return result;
     }
   );

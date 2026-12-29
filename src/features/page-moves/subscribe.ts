@@ -7,7 +7,7 @@
  * page is not on the list.
  */
 
-import type { PageMove } from '@shared/types';
+import type { PageNews } from '@shared/types';
 import type { Unsubscribe } from '@shared/bridge';
 import { useAppStore } from '@renderer/app/store';
 import { useEsignStore } from '@renderer/features/esign/request-store';
@@ -15,9 +15,10 @@ import { useRedactionStore } from '@renderer/features/redact/redaction-store';
 import { usePlacementStore } from '@renderer/features/signature/placement-store';
 import { droppedNote } from './follow';
 import { usePageMoveNotes } from './notes-store';
+import { notePagesNews } from './pages-now';
 
 /** Each returns the sentence to show when work went away, or null. */
-export const FOLLOWERS: Readonly<Record<string, (docId: string, move: PageMove) => string | null>> =
+export const FOLLOWERS: Readonly<Record<string, (docId: string, move: PageNews) => string | null>> =
   {
     redactionMarks: (docId, move) => useRedactionStore.getState().followPages(docId, move),
     placedSignatures: (docId, move) =>
@@ -30,7 +31,8 @@ export const FOLLOWERS: Readonly<Record<string, (docId: string, move: PageMove) 
       ),
   };
 
-export function applyPageMove(docId: string, move: PageMove): void {
+export function applyPageMove(docId: string, move: PageNews): void {
+  notePagesNews(docId);
   for (const follow of Object.values(FOLLOWERS)) {
     const note = follow(docId, move);
     if (note !== null) usePageMoveNotes.getState().add(docId, note);

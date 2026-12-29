@@ -35,7 +35,9 @@ describe('comments handler registration', () => {
 
   it('puts every change through the store, tagged, and never the list', () => {
     const source = sourceOf(MAIN_HANDLERS);
-    expect(source).toContain('await store.setBytes(docId, result.bytes, COMMENT_TAG)');
+    expect(source).toContain(
+      'await store.setBytes(docId, result.bytes, COMMENT_TAG, undefined, undefined, ADDS_ONLY)'
+    );
     expect(source.match(/keep\(docId, await /g)).toHaveLength(3);
     expect(source).toContain('listComments(store.bytes(docId))');
     // The summary reads the bytes and writes a separate file; the document is untouched.

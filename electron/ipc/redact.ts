@@ -13,21 +13,34 @@
  *     document with no path on disk, so the only way to keep it is Save As.
  */
 
+import { randomUUID } from 'node:crypto';
+import { closeDrawing, forgetDrawing } from '../services/hidden-render';
 import { IPC } from '@shared/ipc';
 import type {
   OpResult,
   ProgressEvent,
-  RedactApplyOptions,
   RedactReportRequest,
+  RedactRequest,
   RedactVerifyResult,
 } from '@shared/types';
-import { applyRedactions, assertVerified, historyHits, verifyRedaction } from '@core/redact';
-import type { RedactProgress, RedactionOutcome } from '@core/redact';
+import {
+  applyRedactions,
+  assertVerified,
+  historyHits,
+  verifyRedaction,
+  proveSavedBars,
+  decodePng,
+  PHASE_VERIFY,
+} from '@core/redact';
+import type { RedactPorts, RedactProgress, RedactionOutcome } from '@core/redact';
 import type { IpcContext } from './context';
 import { handle } from './guard';
+import { CHANGED_SINCE_ASKED } from '@shared/redaction-count';
 import { maskTermTokens } from '@shared/mask-terms';
 import { cannotRedactMessage } from '@shared/size-limits';
 import { handleSaveReport } from './redact-report';
+import { refuseStaleMarks } from '../services/page-ledger';
+import { settleSignatures } from '../services/signed-docs';
 import { reOcrBurnedPages } from './redact-reocr';
 import type { ReadBack } from '../services/ocr';
 import { EmptyOcrPageError } from '@core/ocr';
@@ -52,15 +65,22 @@ async function rasterizeThrough(
   context: IpcContext,
   docId: string,
   page: number,
-  dpi: number
-): Promise<{ png: Uint8Array; widthPx: number; heightPx: number }> {
+  dpi: number,
+  redaction: string
+) {
   // Without note icons: the raster becomes the page for good, and a note is not
   // page content. Notes are carried over as notes instead (core/redact).
-  const response = await context.requestRaster({ docId, page, dpi, annotations: 'no-notes' });
+  const response = await context.requestRaster({
+    docId,
+    page,
+    dpi,
+    annotations: 'no-notes',
+    redaction,
+  });
   if (response.png === null || response.png.byteLength === 0) {
     throw new Error(`Page ${page} could not be photographed, so it was not redacted.`);
   }
-  return { png: response.png, widthPx: response.widthPx, heightPx: response.heightPx };
+  return { ...response, png: response.png };
 }
 
 /**
@@ -87,10 +107,37 @@ async function verifyAgainAfterOcr(
 
 /**
  * Redaction always produces a WHOLE NEW document. It is adopted into the store
- * here and its id travels back in the receipt, so the renderer opens the tab
+ * (`adopt`) and its id travels back in the receipt, so the renderer opens the tab
  * with a plain read by id — the same shape combine, split, and extract use.
- * Adoption happens only after verification has passed.
- */
+ * Adoption happens only after verification has passed; what the proof draws
+ * from is a drawing, never a document anyone could save.
+ *
+ * Open once per write. The proof closes this temporary store entry even on a failed draw. */
+function savedRenderer(context: IpcContext): RedactPorts['render'] {
+  return {
+    open: async (bytes) => {
+      const { id } = await context.store.openDrawing(bytes, 'redaction-proof.pdf', true);
+      return {
+        picture: async (page, dpi, annotations) => {
+          const { png, ...image } = await context.requestRaster({
+            docId: id,
+            page,
+            dpi,
+            annotations,
+            redaction: id,
+          });
+          if (!png) throw new Error(`Page ${page} could not be drawn.`);
+          const decoded = decodePng(png);
+          if (decoded.widthPx !== image.widthPx || decoded.heightPx !== image.heightPx)
+            throw new Error(`Page ${page} came back at the wrong size.`);
+          return { ...image, ...decoded };
+        },
+        close: async () => closeDrawing(context, id),
+      };
+    },
+  };
+}
+
 /**
  * The redacted copy's name never carries a word of a redacted term – a file
  * name travels further than any page – and the report says when it was
@@ -100,11 +147,17 @@ async function adopt(
   context: IpcContext,
   bytes: Uint8Array,
   fileName: string,
-  receipt: RedactVerifyResult
+  receipt: RedactVerifyResult,
+  current: () => void
 ): Promise<RedactVerifyResult> {
   const terms = receipt.terms.map((term) => term.text);
   const safeName = maskTermTokens(fileName, terms);
-  const session = await context.store.adopt(bytes, redactedFileName(safeName));
+  current();
+  const session = await context.store.adopt(bytes, redactedFileName(safeName), (saved) => {
+    current();
+    if (saved !== bytes)
+      throw new Error('The verified copy changed, so the redaction was stopped.');
+  });
   const carryOver = receipt.carryOver;
   if (safeName === fileName || carryOver === undefined) return { ...receipt, docId: session.id };
   const renamed = `The original file name – it contains a redacted name; the copy is named "${session.fileName}"`;
@@ -173,41 +226,65 @@ export function refuseUndrawableMarks(
   if (marked.length > 0) throw new Error(cannotRedactMessage(marked.sort((a, b) => a - b)));
 }
 
+/** Every picture of one run is of one version; a change in between stops it. */
+function photographer(
+  context: IpcContext,
+  docId: string,
+  current: () => void
+): RedactPorts['rasterize'] {
+  const version = randomUUID();
+  return async (page, dpi) => {
+    current();
+    const photo = await rasterizeThrough(context, docId, page, dpi, version);
+    current();
+    return photo;
+  };
+}
+
 async function handleApply(
   context: IpcContext,
   docId: string,
-  options: RedactApplyOptions
+  { revision, ...options }: RedactRequest
 ): Promise<OpResult<RedactVerifyResult>> {
-  const session = context.store.session(docId);
+  const { fileName, ...session } = context.store.session(docId);
+  if (session.revision !== revision) throw new Error(CHANGED_SINCE_ASKED);
+  refuseStaleMarks(context.store.steps(docId), options.boxes);
   refuseUndrawableMarks(options.boxes, session.pagesTooLargeToDraw ?? []);
-  const fileName = session.fileName;
-  const outcome = await applyRedactions(context.store.bytes(docId), options, {
-    rasterize: (page, dpi) => rasterizeThrough(context, docId, page, dpi),
-    onProgress: reporter(context, docId),
-  });
-
-  if (!options.reOcr) {
-    const detail = await adopt(context, outcome.result.bytes, fileName, outcome.result.detail);
-    return { ...outcome.result, detail };
+  const render = savedRenderer(context);
+  const onProgress = reporter(context, docId);
+  const current = checkVersion(context, docId);
+  let outcome: RedactionOutcome;
+  try {
+    outcome = await applyRedactions(context.store.bytes(docId), options, {
+      rasterize: photographer(context, docId, current),
+      render,
+      settle: (made) => settleSignatures(made, null),
+      onProgress,
+    });
+  } finally {
+    forgetDrawing(context, docId);
+    current();
   }
-
-  const searchable = await searchableOrNull(context, docId, outcome, options.dpi);
-  if (searchable === null) {
-    // Nothing left to read on the redacted pages: they stay pictures, which the
-    // first proof already covered, and the report says why they are not searchable.
-    const detail = withNotSearchable(outcome.result.detail, 'all');
-    return {
-      ...outcome.result,
-      detail: await adopt(context, outcome.result.bytes, fileName, detail),
-    };
+  const searchable = options.reOcr
+    ? await searchableOrNull(context, docId, outcome, options.dpi)
+    : null;
+  current();
+  if (!searchable) {
+    const { result } = outcome;
+    const receipt = options.reOcr ? withNotSearchable(result.detail, 'all') : result.detail;
+    return { ...result, detail: await adopt(context, result.bytes, fileName, receipt, current) };
   }
-  const { bytes, pagesWithoutWords } = searchable;
+  const { pagesWithoutWords } = searchable;
+  const bytes = await settleSignatures(searchable.bytes, outcome.result.bytes);
+  await proveSavedBars(bytes, outcome.plan, outcome.frames, render, (current, total) =>
+    onProgress(PHASE_VERIFY, current, total)
+  );
   const receipt = withNotSearchable(await verifyAgainAfterOcr(bytes, outcome), pagesWithoutWords);
   return {
     bytes,
     pagesIn: outcome.result.pagesIn,
     pagesOut: outcome.result.pagesOut,
-    detail: await adopt(context, bytes, fileName, receipt),
+    detail: await adopt(context, bytes, fileName, receipt, current),
   };
 }
 
@@ -239,7 +316,7 @@ async function handleVerify(
 }
 
 export function registerRedactHandlers(context: IpcContext): void {
-  handle(IPC.redact.apply, (_event, docId: string, options: RedactApplyOptions) =>
+  handle(IPC.redact.apply, (_event, docId: string, options: RedactRequest) =>
     handleApply(context, docId, options)
   );
 
@@ -250,4 +327,14 @@ export function registerRedactHandlers(context: IpcContext): void {
   handle(IPC.redact.saveReport, (_event, request: RedactReportRequest) =>
     handleSaveReport(context, request)
   );
+}
+
+function checkVersion(context: IpcContext, docId: string) {
+  const isCurrent = context.store.currentVersion(docId);
+  return () => {
+    if (!isCurrent())
+      throw new Error(
+        'The document changed while it was being redacted. Nothing was changed. Try again.'
+      );
+  };
 }

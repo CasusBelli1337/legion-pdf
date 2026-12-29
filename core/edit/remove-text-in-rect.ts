@@ -23,6 +23,7 @@ import type { PdfRect } from '@shared/types';
 import { countShownCharacters } from '@core/ocr';
 import { PRODUCT_NAME } from '@shared/product';
 import { contentStreamsOf, resourcesOf, type PageStream } from './page-resources';
+import { privateStreamWriter } from './private-streams';
 import { inlineReplacementCount } from './marked-content';
 import { COVERAGE_THRESHOLD, applyEdits, editFor, isCovered, type ShowEdit } from './rewrite-shows';
 import { clearSideText, sideTextNotes } from './side-text';
@@ -113,27 +114,32 @@ function pieceIn(span: Span, edit: ShowEdit): ShowEdit | null {
   };
 }
 
-function writeBack(page: PDFPage, stream: PageStream, bytes: Uint8Array): void {
-  const context = page.doc.context;
-  const dict = stream.dict.clone(context);
+function rewritten(stream: PageStream, bytes: Uint8Array): PDFRawStream {
+  const dict = stream.dict.clone();
   dict.delete(PDFName.of('Filter'));
   dict.delete(PDFName.of('DecodeParms'));
   dict.set(PDFName.Length, PDFNumber.of(bytes.length));
-  context.assign(stream.ref, PDFRawStream.of(dict, bytes));
+  return PDFRawStream.of(dict, bytes);
 }
 
-/** Rewrites each stream that any edit touches; the others keep their bytes and encoding. */
+/**
+ * Rewrites each stream that any edit touches; the others keep their bytes and encoding.
+ * Only this page changes, also when it shares its streams with others.
+ */
 export function applyStreamEdits(
   page: PDFPage,
   joined: JoinedStreams,
   edits: readonly ShowEdit[]
 ): void {
-  for (const span of joined.spans) {
+  if (edits.length === 0) return;
+  const write = privateStreamWriter(page, joined.spans);
+  joined.spans.forEach((span, index) => {
     const mine = edits
       .map((edit) => pieceIn(span, edit))
       .filter((piece): piece is ShowEdit => piece !== null);
-    if (mine.length > 0) writeBack(page, span.stream, applyEdits(span.stream.content, mine));
-  }
+    if (mine.length === 0) return;
+    write(span, rewritten(span.stream, applyEdits(span.stream.content, mine)), index);
+  });
 }
 
 function editsFor(scan: ScanResult, rect: PdfRect, threshold: number): ShowEdit[] {

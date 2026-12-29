@@ -36,6 +36,8 @@ import {
   applyWatermark,
   WATERMARK_GREY,
 } from '@core/stamps';
+import type { PageMap } from '@shared/types';
+import { ADDS_ONLY, type Touched } from './page-ledger';
 import { countOf } from '@shared/plural';
 
 /** House style for the settings the model is not asked to choose. */
@@ -190,7 +192,14 @@ export interface ExecutorHost {
   store: {
     bytes(docId: string): Uint8Array;
     session(docId: string): DocumentSession;
-    setBytes(docId: string, bytes: Uint8Array): Promise<DocumentSession>;
+    setBytes(
+      docId: string,
+      bytes: Uint8Array,
+      tag?: string,
+      joinMark?: number,
+      pageMap?: PageMap,
+      touched?: Touched
+    ): Promise<DocumentSession>;
   };
   emitProgress(channel: ProgressChannel, event: ProgressEvent): void;
 }
@@ -254,9 +263,9 @@ export class CenturionToolExecutor {
     return pagesThenWriting(emit, docId, phase);
   }
 
-  /** The same swap the stamp handlers make: the store marks the document dirty. */
+  /** The same swap the stamp handlers make. Every tool here only adds to pages. */
   private async keep(docId: string, bytes: Uint8Array): Promise<void> {
-    await this.host.store.setBytes(docId, bytes);
+    await this.host.store.setBytes(docId, bytes, undefined, undefined, undefined, ADDS_ONLY);
   }
 
   private async bates(

@@ -12,6 +12,8 @@
  * succeeded, so a cancelled run leaves the file untouched.
  */
 
+import { IPC } from '@shared/ipc';
+import type { BrowserWindow } from 'electron';
 import { loadPdf } from '@core/ops/pdf-io';
 import { bookOf } from '@core/ops/scrub-render-book';
 import {
@@ -145,8 +147,9 @@ export function isCancelled(error: unknown): boolean {
 
 /** What the service needs of the app: the store, the raster bridge, and a way to report. */
 export interface HiddenRenderHost {
+  getWindow(): BrowserWindow | null;
   store: {
-    adopt(bytes: Uint8Array, fileName: string): Promise<{ id: string }>;
+    openDrawing(bytes: Uint8Array, fileName: string): Promise<{ id: string }>;
     close(docId: string): void;
   };
   requestRaster(request: Omit<RasterRequest, 'requestId'>): Promise<RasterResponse>;
@@ -163,11 +166,29 @@ export function hiddenRenderOf(host: HiddenRenderHost, report: Reporter): Hidden
   const known = SERVICES.get(host);
   if (known !== undefined) return known;
   const made = new HiddenRender({
-    adopt: (bytes, fileName) => host.store.adopt(bytes, fileName),
-    close: (docId) => host.store.close(docId),
+    adopt: (bytes, fileName) => host.store.openDrawing(bytes, fileName),
+    close: (docId) => closeDrawing(host, docId),
     requestRaster: (request) => host.requestRaster(request),
     report,
   });
   SERVICES.set(host, made);
   return made;
+}
+
+/** Release the window's detached pdf.js copy even if it never receives another job. */
+export function forgetDrawing(host: HiddenRenderHost, docId: string): void {
+  const window = host.getWindow();
+  if (window && !window.isDestroyed())
+    window.webContents.send(IPC.raster.request, {
+      forget: true,
+      docId,
+      requestId: docId,
+      page: 0,
+      dpi: 0,
+    } satisfies RasterRequest);
+}
+
+export function closeDrawing(host: HiddenRenderHost, docId: string): void {
+  host.store.close(docId);
+  forgetDrawing(host, docId);
 }

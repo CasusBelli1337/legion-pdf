@@ -7,7 +7,7 @@
  * finished one.
  */
 
-import type { TextCarrierHit } from '@shared/types';
+import type { RasterFrame, TextCarrierHit } from '@shared/types';
 import { carrierAdvice, carrierClauses } from './carrier-labels';
 
 /** A rectangle in raster pixels, TOP-LEFT origin — the thing painted black. */
@@ -28,6 +28,7 @@ export interface RgbImage {
 
 /** One page's raster, exactly as the renderer's `raster:response` delivers it. */
 export interface PageRaster {
+  frame?: RasterFrame;
   png: Uint8Array;
   widthPx: number;
   heightPx: number;

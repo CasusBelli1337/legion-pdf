@@ -14,6 +14,7 @@ import type {
   OpenedDocument,
   PageMap,
   PageMove,
+  PageNews,
   RecentFile,
   SaveResult,
   UndoResult,
@@ -29,6 +30,8 @@ import { moveAcross } from './page-moves';
 import { readPdfForOpen, type IntakePdf } from './pdf-intake';
 import { pathGrants } from './path-grants';
 import { RecentFilesStore } from './recent-files';
+import type { PageStep, Touched } from './page-ledger';
+import { toSession, type StoredDocument } from './stored-document';
 import { settleSignatures } from './signed-docs';
 
 type ConvertFile = (filePath: string, options?: OpenFileOptions) => Promise<ConvertedFile>;
@@ -49,7 +52,7 @@ export interface DocStoreOptions {
    * Told whenever a change renumbers a document's pages (`#seam:page-moves`),
    * so anything pinned to a page number in the window can follow or be dropped.
    */
-  onPagesMoved?: (docId: string, move: PageMove) => void;
+  onPagesMoved?: (docId: string, news: PageNews) => void;
 }
 
 /**
@@ -65,22 +68,6 @@ async function convertWithService(
   return convertToPdf(filePath, options);
 }
 
-interface StoredDocument extends PageFacts {
-  id: string;
-  filePath: string | null;
-  fileName: string;
-  bytes: Uint8Array;
-  dirty: boolean;
-  /** Undo/redo snapshots for this document only; dropped when it closes. */
-  history: DocumentHistory;
-  /**
-   * The exact byte array last written to (or read from) disk. Undoing back onto
-   * it makes the document clean again, so the attorney is not asked about
-   * "unsaved changes" they have already stepped out of.
-   */
-  savedBytes: Uint8Array | null;
-}
-
 /** Thrown when a docId is not in the store — always a caller bug, never silent. */
 export class UnknownDocumentError extends Error {
   readonly code = 'UNKNOWN_DOCUMENT';
@@ -91,6 +78,7 @@ export class UnknownDocumentError extends Error {
 }
 
 export class DocStore {
+  private readonly drawings = new Map<string, DocumentSession>();
   private readonly documents = new Map<string, StoredDocument>();
   private readonly recentFiles: RecentFilesStore;
   private readonly readFacts: (bytes: Uint8Array) => Promise<PageFacts>;
@@ -130,6 +118,7 @@ export class DocStore {
       bytes,
       ...(await this.readFacts(bytes)),
       dirty: false,
+      steps: [],
       history: new DocumentHistory(),
       savedBytes: bytes,
     };
@@ -159,7 +148,11 @@ export class DocStore {
   }
 
   /** Registers bytes with no file behind them yet (a merge result, for example). */
-  async adopt(made: Uint8Array, fileName: string): Promise<DocumentSession> {
+  async adopt(
+    made: Uint8Array,
+    fileName: string,
+    beforePublish?: (bytes: Uint8Array) => void
+  ): Promise<DocumentSession> {
     const bytes = await this.settleSignatures(made, null);
     const document: StoredDocument = {
       id: randomUUID(),
@@ -168,11 +161,50 @@ export class DocStore {
       bytes,
       ...(await this.readFacts(bytes)),
       dirty: true,
+      steps: [],
       history: new DocumentHistory(),
       savedBytes: null,
     };
+    beforePublish?.(bytes);
     this.documents.set(document.id, document);
     return toSession(document);
+  }
+
+  /**
+   * A renderer can read this copy. Only ordinary documents have a save path or history.
+   * `ownPages`: only pages Legion PDF has just built will be drawn, so the ceiling
+   * that keeps a file from outside from unpacking without end does not apply
+   * (the picture of a 30 by 42 inch sheet is over it).
+   */
+  async openDrawing(
+    bytes: Uint8Array,
+    fileName: string,
+    ownPages = false
+  ): Promise<{ id: string }> {
+    const facts = await this.readFacts(bytes);
+    const id = randomUUID();
+    this.drawings.set(id, {
+      id,
+      fileName,
+      bytes,
+      filePath: null,
+      dirty: false,
+      ...facts,
+      ...(ownPages ? { pagesTooLargeToDraw: [] } : {}),
+    });
+    return { id };
+  }
+
+  /** Every change since the document was opened, for whoever holds a page number from earlier. */
+  steps(id: string): readonly PageStep[] {
+    return this.require(id).steps;
+  }
+
+  /** Even an edit followed by Undo invalidates a photograph in flight. */
+  currentVersion(id: string): () => boolean {
+    const document = this.require(id);
+    const revision = document.steps.length;
+    return () => this.documents.get(id) === document && document.steps.length === revision;
   }
 
   has(docId: string): boolean {
@@ -180,15 +212,17 @@ export class DocStore {
   }
 
   session(docId: string): DocumentSession {
-    return toSession(this.require(docId));
+    return this.drawings.get(docId) ?? toSession(this.require(docId));
   }
 
   bytes(docId: string): Uint8Array {
-    return this.require(docId).bytes;
+    return this.drawings.get(docId)?.bytes ?? this.require(docId).bytes;
   }
 
   /** Every version of the document still held: the current one, and those Undo and Redo keep. */
   versions(docId: string): Uint8Array[] {
+    const drawing = this.drawings.get(docId);
+    if (drawing) return [drawing.bytes];
     const document = this.require(docId);
     return [document.bytes, ...document.history.versions()];
   }
@@ -214,13 +248,17 @@ export class DocStore {
    * `joinMark` names a step this change finishes (a bookmark fixed right after
    * the edit that left it): while that step is still the latest, no new step is
    * recorded, so one Undo takes back both. Otherwise it is a step of its own.
+   *
+   * `touched` names the pages whose content it rewrote. An op that does not say is
+   * taken to have rewritten them all, unless it only moved pages.
    */
   async setBytes(
     docId: string,
     result: Uint8Array,
     tag?: string,
     joinMark?: number,
-    pageMap?: PageMap
+    pageMap?: PageMap,
+    touched: Touched = pageMap === undefined ? 'all' : []
   ): Promise<DocumentSession> {
     const document = this.require(docId);
     const pagesBefore = document.pageCount;
@@ -231,12 +269,16 @@ export class DocStore {
     if (result === document.bytes) return toSession(document);
     // A digital signature never survives a change: it signed the bytes before it.
     const bytes = await this.settleSignatures(result, document.bytes);
+    // Before anything moves: whoever reads the document meanwhile gets the old
+    // version whole, never new bytes whose moved pages are not announced yet.
+    const facts = await this.readFacts(bytes);
     const joins = joinMark !== undefined && document.history.state.undoMark === joinMark;
-    if (!joins) document.history.record(document.bytes, tag, pageMap);
+    if (joins) document.history.join(touched);
+    else document.history.record(document.bytes, tag, pageMap, touched);
     document.bytes = bytes;
-    Object.assign(document, await this.readFacts(bytes));
+    Object.assign(document, facts);
     document.dirty = true;
-    this.announceMove(document, moveAcross(pageMap, pagesBefore, document.pageCount));
+    this.noteStep(document, moveAcross(pageMap, pagesBefore, document.pageCount), touched);
     return toSession(document);
   }
 
@@ -285,6 +327,7 @@ export class DocStore {
   }
 
   close(docId: string): void {
+    this.drawings.delete(docId);
     this.documents.get(docId)?.history.clear();
     this.documents.delete(docId);
   }
@@ -332,13 +375,17 @@ export class DocStore {
       entry.pageMap === undefined || direction === 'forward'
         ? entry.pageMap
         : invertPageMap(entry.pageMap, pagesBefore);
-    this.announceMove(document, moveAcross(stepMap, pagesBefore, document.pageCount));
+    this.noteStep(document, moveAcross(stepMap, pagesBefore, document.pageCount), entry.touched);
     document.dirty = restored !== document.savedBytes;
     return { applied: true, tag: entry.tag, ...history.state };
   }
 
-  private announceMove(document: StoredDocument, move: PageMove | null): void {
+  /** The ledger first, then the window: `revision` and the news are never apart. */
+  private noteStep(document: StoredDocument, move: PageMove | null, touched: Touched): void {
+    document.steps.push({ move, touched });
     if (move !== null) this.onPagesMoved?.(document.id, move);
+    const isLost = move !== null && 'unknown' in move;
+    if (!isLost && touched.length > 0) this.onPagesMoved?.(document.id, { changed: touched });
   }
 
   private require(docId: string): StoredDocument {
@@ -346,16 +393,4 @@ export class DocStore {
     if (document === undefined) throw new UnknownDocumentError(docId);
     return document;
   }
-}
-
-function toSession(document: StoredDocument): DocumentSession {
-  return {
-    id: document.id,
-    filePath: document.filePath,
-    fileName: document.fileName,
-    bytes: document.bytes,
-    pageCount: document.pageCount,
-    dirty: document.dirty,
-    pagesTooLargeToDraw: document.pagesTooLargeToDraw,
-  };
 }

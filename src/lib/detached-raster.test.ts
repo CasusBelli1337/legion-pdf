@@ -120,3 +120,37 @@ describe('DetachedDocuments', () => {
     await expect(cache.open('bulk-1')).resolves.toBeDefined();
   });
 });
+
+it('forgets only the closed proof and reads a fresh source for each redaction', async () => {
+  const read = stubBridge();
+  const first = fakeDocument(),
+    second = fakeDocument();
+  load.mockResolvedValueOnce(first as never).mockResolvedValueOnce(second as never);
+  const cache = new DetachedDocuments();
+  await cache.open('source', 'one');
+  await cache.open('source', 'two');
+  expect(first.loadingTask.destroy).toHaveBeenCalledOnce();
+  await cache.forget('old-proof');
+  expect(second.loadingTask.destroy).not.toHaveBeenCalled();
+  await cache.forget('source');
+  expect(second.loadingTask.destroy).toHaveBeenCalledOnce();
+  expect(read).toHaveBeenCalledTimes(2);
+});
+
+it("never takes a redaction's document away while another job draws, until told", async () => {
+  stubBridge();
+  const documents = [fakeDocument(), fakeDocument(), fakeDocument()];
+  for (const document of documents) load.mockResolvedValueOnce(document as never);
+  const detached = new DetachedDocuments();
+  await detached.open('one', 'run-a');
+  await detached.open('two', 'run-b');
+  await detached.open('bulk');
+  expect(await detached.open('one', 'run-a')).toBe(documents[0]);
+  expect(load).toHaveBeenCalledTimes(3);
+  for (const document of documents) expect(document.loadingTask.destroy).not.toHaveBeenCalled();
+  await detached.forget('one');
+  expect(documents[0]?.loadingTask.destroy).toHaveBeenCalledOnce();
+  expect(documents[1]?.loadingTask.destroy).not.toHaveBeenCalled();
+  await detached.dispose();
+  for (const document of documents) expect(document.loadingTask.destroy).toHaveBeenCalledOnce();
+});

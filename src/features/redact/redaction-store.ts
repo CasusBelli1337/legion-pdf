@@ -12,7 +12,7 @@
 
 import { create } from 'zustand';
 import type {
-  PageMove,
+  PageNews,
   PdfRect,
   ProgressEvent,
   RedactVerifyResult,
@@ -20,6 +20,7 @@ import type {
   TextMatch,
 } from '@shared/types';
 import { marksFromMatches } from './mark-geometry';
+import { isStillNow, type PagesRead } from '@renderer/features/page-moves/pages-now';
 import { followMarks } from './page-follow';
 
 export type RedactPhase = 'idle' | 'running' | 'done' | 'failed';
@@ -73,7 +74,7 @@ export interface RedactionState {
    * The document's pages were renumbered: every mark follows its page or is
    * dropped. Returns the sentence to show when marks went, else null.
    */
-  followPages(docId: string, move: PageMove): string | null;
+  followPages(docId: string, move: PageNews): string | null;
   /** Drops the marks of documents that are no longer open. */
   retainDocuments(docIds: readonly string[]): void;
   startRun(sourceDocId: string): void;
@@ -82,12 +83,17 @@ export interface RedactionState {
   finishRun(receipt: RedactVerifyResult, sourceDocId?: string): void;
   failRun(error: string): void;
   resetRun(): void;
-  addMark(page: number, rect: PdfRect): void;
-  updateMark(id: string, rect: PdfRect): void;
+  /**
+   * A box drawn on a page of the document in front. `read` says which version was
+   * on screen (`pages-now.ts`); a box read off any other than today's is not
+   * made, and the answer is false. The same for the two below.
+   */
+  addMark(page: number, rect: PdfRect, read: PagesRead): boolean;
+  updateMark(id: string, rect: PdfRect, read: PagesRead): boolean;
   removeMark(id: string): void;
   clearMarks(): void;
   selectMark(id: string | null): void;
-  markMatches(matches: readonly TextMatch[]): void;
+  markMatches(matches: readonly TextMatch[], read: PagesRead): boolean;
   setDrawing(drawing: boolean): void;
   setReOcr(reOcr: boolean): void;
 }
@@ -136,6 +142,16 @@ function withoutDuplicates(
     `${mark.rect.width.toFixed(2)}:${mark.rect.height.toFixed(2)}`;
   const known = new Set(existing.map(key));
   return added.filter((mark) => !known.has(key(mark)));
+}
+
+/** True for page numbers read from today's version of the document in front. */
+function isFor(docId: string | null, read: PagesRead): boolean {
+  return read.docId === docId && isStillNow(read);
+}
+
+/** Written into the mark as it is made, from where it was read and not from what is so now. */
+function madeOn(page: number, { revision }: PagesRead): Pick<RedactionBox, 'made'> {
+  return revision === undefined ? {} : { made: { revision, page } };
 }
 
 /** The receipt survives a move to the document the run produced, or back. */
@@ -218,7 +234,7 @@ function switchedTo(state: RedactionState, docId: string | null): Partial<Redact
 function movedMarks(
   state: RedactionState,
   docId: string,
-  move: PageMove
+  move: PageNews
 ): { state: Partial<RedactionState>; note: string | null } {
   const { marks, note } = followMarks(marksOf(state, docId), move);
   if (state.docId === docId) {
@@ -239,6 +255,57 @@ function withoutShelved(state: RedactionState, docId: string | null): RedactionS
   return rest;
 }
 
+type MarkActions = Pick<
+  RedactionState,
+  'addMark' | 'updateMark' | 'removeMark' | 'clearMarks' | 'selectMark' | 'markMatches'
+>;
+
+function markActions(set: Setter, get: () => RedactionState): MarkActions {
+  return {
+    addMark: (page, rect, read) => {
+      if (!isFor(get().docId, read)) return false;
+      set((state) => {
+        const mark: RedactionBox = { id: nextId(), page, rect, ...madeOn(page, read) };
+        return { marks: [...state.marks, mark], selectedId: mark.id };
+      });
+      return true;
+    },
+
+    updateMark: (id, rect, read) => {
+      if (!isFor(get().docId, read)) return false;
+      set((state) => ({
+        marks: state.marks.map((mark) =>
+          mark.id === id ? { ...mark, rect, ...madeOn(mark.page, read) } : mark
+        ),
+      }));
+      return true;
+    },
+
+    removeMark: (id) =>
+      set((state) => ({
+        marks: state.marks.filter((mark) => mark.id !== id),
+        selectedId: state.selectedId === id ? null : state.selectedId,
+      })),
+
+    clearMarks: () => set({ marks: [], selectedId: null }),
+
+    selectMark: (selectedId) => set({ selectedId }),
+
+    markMatches: (matches, read) => {
+      if (!isFor(get().docId, read)) return false;
+      const added = marksFromMatches(matches).map((mark) => ({
+        ...mark,
+        ...madeOn(mark.page, read),
+      }));
+      set((state) => ({
+        marks: [...state.marks, ...withoutDuplicates(state.marks, added)],
+        selectedId: null,
+      }));
+      return true;
+    },
+  };
+}
+
 export const useRedactionStore = create<RedactionState>((set, get) => ({
   docId: null,
   marks: [],
@@ -248,6 +315,7 @@ export const useRedactionStore = create<RedactionState>((set, get) => ({
   run: IDLE_RUN,
   shelf: {},
   ...runActions(set),
+  ...markActions(set, get),
 
   forDocument: (docId) => set((state) => switchedTo(state, docId)),
 
@@ -264,33 +332,6 @@ export const useRedactionStore = create<RedactionState>((set, get) => ({
         ? state
         : { shelf: Object.fromEntries(kept) };
     }),
-
-  addMark: (page, rect) =>
-    set((state) => {
-      const mark: RedactionBox = { id: nextId(), page, rect };
-      return { marks: [...state.marks, mark], selectedId: mark.id };
-    }),
-
-  updateMark: (id, rect) =>
-    set((state) => ({
-      marks: state.marks.map((mark) => (mark.id === id ? { ...mark, rect } : mark)),
-    })),
-
-  removeMark: (id) =>
-    set((state) => ({
-      marks: state.marks.filter((mark) => mark.id !== id),
-      selectedId: state.selectedId === id ? null : state.selectedId,
-    })),
-
-  clearMarks: () => set({ marks: [], selectedId: null }),
-
-  selectMark: (selectedId) => set({ selectedId }),
-
-  markMatches: (matches) =>
-    set((state) => ({
-      marks: [...state.marks, ...withoutDuplicates(state.marks, marksFromMatches(matches))],
-      selectedId: null,
-    })),
 
   setDrawing: (drawing) => set({ drawing }),
   setReOcr: (reOcr) => set({ reOcr }),

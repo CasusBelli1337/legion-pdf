@@ -2,6 +2,10 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { TextMatch } from '@shared/types';
 import type { ViewerApi } from '@renderer/components/viewer';
 import { useRedactionStore } from '@renderer/features/redact/redaction-store';
+import { applyPageMove } from '@renderer/features/page-moves/subscribe';
+import { useAppStore } from '@renderer/app/store';
+import { noteLoaded } from '@renderer/features/page-moves/pages-now';
+import type { PDFDocumentProxy } from '@renderer/lib/pdfjs';
 import { describeOutcome, markSuggestedTerms } from './redaction-handshake';
 
 const DOC = 'doc-1';
@@ -23,7 +27,15 @@ function fakeViewer(hits: Record<string, TextMatch[]>, docId = DOC): ViewerApi {
   } as unknown as ViewerApi;
 }
 
+const BYTES = new Uint8Array([1]);
+let revision = 0;
+
+/** The document is open and its viewer has loaded it, as it is when Centurion can be asked. */
 beforeEach(() => {
+  revision += 1;
+  const facts = { filePath: null, fileName: 'Violet.pdf', pageCount: 4, dirty: false };
+  useAppStore.setState({ sessions: [{ id: DOC, bytes: BYTES, revision, ...facts }] });
+  noteLoaded(DOC, BYTES, {} as PDFDocumentProxy);
   useRedactionStore.setState({ docId: null, marks: [], selectedId: null, drawing: false });
 });
 
@@ -47,6 +59,14 @@ describe('marking what Centurion suggested', () => {
     // Marks only. Nothing about this path can destroy anything.
     expect(outcome.detail).toContain('Marked 3 instances of 2 terms');
     expect(outcome.detail).toContain('the redaction is applied only from there, by hand');
+  });
+
+  it('stops when the pages move while it is still searching', async () => {
+    const api = fakeViewer({ Secret: [match(1, 'Secret', 0)] });
+    const marking = markSuggestedTerms(api, [{ text: 'Secret', reason: 'Privileged' }]);
+    applyPageMove(DOC, { map: [2, 1] });
+    await expect(marking).rejects.toThrow(/changed while/);
+    expect(useRedactionStore.getState().marks).toEqual([]);
   });
 
   it('counts an instance that wraps over two lines once', async () => {

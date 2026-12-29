@@ -11,6 +11,12 @@
  * module that hands back an unverified document.
  */
 
+import type { PDFDocument } from 'pdf-lib';
+import type { VisibleFrame } from '../page-frame';
+import { refuseOutOfView } from './out-of-view';
+import { agrees, frameOf, keptFrameOf, type SourceFrame } from './reader-frame';
+import type { RenderPort } from '../ops/scrub-render-port';
+import { proveSavedBars } from './saved-proof';
 import { assertFieldsCovered } from './field-coverage';
 import type {
   OpResult,
@@ -47,11 +53,19 @@ export type RedactProgress = (
 export interface RedactPorts {
   /** One page as a PNG at the requested DPI. Must throw rather than return empty. */
   rasterize(page: number, dpi: number): Promise<PageRaster>;
+  /** Opens the serialized output independently of the source rasterizer. */
+  render: RenderPort;
+  /**
+   * Makes the last change the caller will make to the file (a digital signature
+   * the redaction broke is taken out), before anything is proved about it.
+   */
+  settle?(bytes: Uint8Array): Promise<Uint8Array>;
   onProgress?: RedactProgress;
 }
 
 export interface RedactionOutcome {
   result: OpResult<RedactVerifyResult>;
+  frames: (SourceFrame | null)[];
   plan: RedactionPlan;
   /**
    * What the SOURCE held per term, counted before anything was burned. A second
@@ -71,26 +85,26 @@ export interface RedactionOutcome {
   allowedCarriers: ReadonlySet<TextCarrierKind>;
 }
 
-interface PageGeometry {
-  rotation: number;
-  crop: { x: number; y: number; width: number; height: number };
-}
-
 async function burnPages(
-  bytes: Uint8Array,
+  frames: (SourceFrame | null)[],
   plan: RedactionPlan,
   ports: RedactPorts,
   hits: readonly MarkedInstance[]
 ): Promise<BurnedPage[]> {
-  const document = await loadPdf(bytes, 'document being redacted');
-  const burned: BurnedPage[] = [];
+  const checked = new Map<number, PageRaster>();
   for (const [index, page] of plan.pages.entries()) {
     ports.onProgress?.(PHASE_RASTERIZE, index + 1, plan.pages.length, `Page ${page}`);
     const raster = await ports.rasterize(page, plan.dpi);
     if (raster.png.byteLength === 0) {
       throw new Error(`Page ${page} came out as an empty picture, so the redaction was stopped.`);
     }
-    const geometry = geometryOf(document, page);
+    const geometry = frames[page - 1];
+    if (!geometry) throw new Error(`Page ${page} has no visible area.`);
+    if (!agrees(geometry, raster, plan.dpi))
+      throw new Error(
+        `The picture of page ${page} does not match the document, so nothing was changed.`
+      );
+    geometry.photo = { widthPx: raster.widthPx, heightPx: raster.heightPx };
     // Before anything is painted: no ink of a marked hit may show outside the marks (ink-proof.ts).
     assertRasterKeepsNoInk(
       page,
@@ -100,27 +114,39 @@ async function burnPages(
       hits,
       plan.dpi
     );
-    burned.push(burnPage(page, raster, plan, geometry));
+    checked.set(page, raster);
   }
-  return burned;
-}
-
-function geometryOf(document: Awaited<ReturnType<typeof loadPdf>>, page: number): PageGeometry {
-  const source = document.getPage(page - 1);
-  return { rotation: source.getRotation().angle, crop: source.getCropBox() };
+  // Finish comparing the entire selection before burning the first mark.
+  return plan.pages.map((page) => {
+    const raster = checked.get(page);
+    const frame = frames[page - 1];
+    if (!frame || !raster) throw new Error(`Page ${page} could not be photographed.`);
+    checked.delete(page);
+    return burnPage(page, raster, plan, frame);
+  });
 }
 
 function burnPage(
   page: number,
   raster: PageRaster,
   plan: RedactionPlan,
-  geometry: PageGeometry
+  geometry: VisibleFrame
 ): BurnedPage {
   const marks = plan.marksByPage.get(page) ?? [];
   const rects = marks.map((rect) =>
-    pdfRectToPixels(rect, geometry.rotation, geometry.crop, raster.widthPx, raster.heightPx)
+    pdfRectToPixels(
+      rect,
+      geometry.rotation,
+      geometry.crop,
+      raster.widthPx,
+      raster.heightPx,
+      (plan.dpi / 72) * geometry.userUnit
+    )
   );
   const burn = burnRects(raster.png, rects);
+  if (burn.widthPx !== raster.widthPx || burn.heightPx !== raster.heightPx) {
+    throw new Error(`Page ${page} came back at the wrong size, so the redaction was stopped.`);
+  }
   return {
     page,
     png: burn.png,
@@ -129,6 +155,13 @@ function burnPage(
     bars: rects,
     paintedPixels: burn.paintedPixels,
   };
+}
+
+/** Every page as it is shown; null for a kept page whose boxes make no sense. */
+function framesOf(source: PDFDocument, plan: RedactionPlan): (SourceFrame | null)[] {
+  return source
+    .getPages()
+    .map((page, index) => (plan.marksByPage.has(index + 1) ? frameOf(page) : keptFrameOf(page)));
 }
 
 function toRasters(burned: readonly BurnedPage[]): BurnedRaster[] {
@@ -151,13 +184,15 @@ export async function applyRedactions(
 ): Promise<RedactionOutcome> {
   const source = await loadPdf(bytes, 'document being redacted');
   const plan = planRedactions(options, source.getPageCount());
+  const frames = framesOf(source, plan);
+  refuseOutOfView(options.boxes, frames);
   const targets = await censusOf(bytes, plan.strings, plan.markedInstances);
 
   // Every letter of every marked hit must lie inside a mark, or nothing is burned (coverage.ts).
   const coverage = await proveMarksCoverText(bytes, options);
   // A filled-in field on a page about to become a picture would be drawn into it (field-coverage.ts).
   assertFieldsCovered(source, plan.strings, plan.marksByPage);
-  const burned = await burnPages(bytes, plan, ports, coverage.instances);
+  const burned = await burnPages(frames, plan, ports, coverage.instances);
   const keepQuotingComments = options.keepQuotingComments === true;
   const rebuild = await rebuildWithImagePages(
     bytes,
@@ -166,10 +201,14 @@ export async function applyRedactions(
     (current, total) => ports.onProgress?.(PHASE_REBUILD, current, total)
   );
 
-  ports.onProgress?.(PHASE_VERIFY, 1, 1);
+  // Whatever else will change the file changes it here: what is proved is what is kept.
+  const settled = await (ports.settle?.(rebuild.bytes) ?? rebuild.bytes);
+  await proveSavedBars(settled, plan, frames, ports.render, (current, total) =>
+    ports.onProgress?.(PHASE_VERIFY, current, total)
+  );
   const allowedCarriers = allowedCarriersFor(keepQuotingComments);
   const verified = await verifyRedaction({
-    bytes: rebuild.bytes,
+    bytes: settled,
     targets,
     pagesRebuilt: plan.pages,
     expectNoTextOnRebuiltPages: true,
@@ -180,13 +219,14 @@ export async function applyRedactions(
 
   return {
     result: await sealResult(
-      rebuild.bytes,
+      settled,
       rebuild.pagesIn,
       rebuild.pagesIn,
       { ...verified, carryOver: rebuild.carryOver },
       'redacted document'
     ),
     allowedCarriers,
+    frames,
     plan,
     targets,
     burned,

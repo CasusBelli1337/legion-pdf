@@ -27,9 +27,13 @@ export function pointsPerPixel(dpi: number): number {
   return POINTS_PER_INCH / dpi;
 }
 
-/** /Rotate is a multiple of 90 but may be negative or oversized in the wild. */
+/**
+ * /Rotate is a multiple of 90 but may be negative or oversized in the wild.
+ * Anything else is no turn at all, as pdf.js shows it: rounding 170 up to 180
+ * measured a page upside down that the screen shows upright.
+ */
 export function normalizeRotation(degrees: number): 0 | 90 | 180 | 270 {
-  const turned = (((Math.round(degrees / 90) * 90) % 360) + 360) % 360;
+  const turned = (((degrees % 90 === 0 ? degrees : 0) % 360) + 360) % 360;
   return turned as 0 | 90 | 180 | 270;
 }
 

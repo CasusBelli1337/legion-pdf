@@ -6,6 +6,7 @@
  * is hidden.
  */
 
+import { shownFrame } from '@core/page-frame';
 import type { PDFDocument, PDFPage } from 'pdf-lib';
 import type { PdfRect } from '@shared/types';
 import { contentStreamsOf, resourcesOf } from '../edit/page-resources';
@@ -16,7 +17,6 @@ import type { RenderBook } from './scrub-render-book';
 import { withFinding } from './scrub-render-verdicts';
 import { classifyPage, type PageVerdicts } from './scrub-text-classify';
 import { facesOf, type Faces } from './scrub-text-faces';
-import { intersect } from './scrub-text-geometry';
 import { paintResourcesOf } from './scrub-text-resources';
 import { walkPaint } from './scrub-text-walk';
 import { throwIfTooLarge } from '@core/streams/decode-capped';
@@ -29,10 +29,8 @@ export interface PageReading {
   faces: Faces;
   /** The visible page: the crop box within the media box. */
   crop: PdfRect;
-}
-
-function visibleArea(page: PDFPage): PdfRect {
-  return intersect(page.getCropBox(), page.getMediaBox());
+  rotation: number;
+  userUnit: number;
 }
 
 /**
@@ -52,7 +50,7 @@ export async function readPage(
   const text = await resourcesOf(resources);
   const joined = joinStreams(contentStreamsOf(page, pageNumber));
   const scan = scanText(joined.bytes, text);
-  const crop = visibleArea(page);
+  const { crop, rotation, userUnit } = shownFrame(page);
   const faces = facesOf(resources);
   const read = classifyPage({
     shows: scan.shows,
@@ -63,7 +61,7 @@ export async function readPage(
     faces,
   });
   const verdicts = withFinding(read, book?.get(pageNumber, joined.bytes) ?? null);
-  return { page, joined, verdicts, faces, crop };
+  return { page, joined, verdicts, faces, crop, rotation, userUnit };
 }
 
 /**

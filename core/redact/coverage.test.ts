@@ -1,3 +1,4 @@
+import { nodeRenderPort } from '@core/ops/scrub-render.testkit';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { describe, expect, it, vi } from 'vitest';
 import type { PdfRect, RedactionBox } from '@shared/types';
@@ -182,9 +183,129 @@ describe('proveMarksCoverText', () => {
       applyRedactions(
         bytes,
         options([searchMark('DYNAMICS', quad, { ...pad(quad), x: quad.x - 27 })]),
-        { rasterize }
+        { render: nodeRenderPort, rasterize }
       )
     ).rejects.toBeInstanceOf(RedactionCoverageError);
     expect(rasterize).not.toHaveBeenCalled();
+  });
+
+  // The words are on this page, but not where the hit says: it was found on another page.
+  it('refuses a hit whose boxes lie over other words', async () => {
+    const { bytes, boxOf } = await fixture();
+    const quad = boxOf('HALVERSON');
+    const hit = searchMark('Second line', quad, pad(quad));
+    await expect(proveMarksCoverText(bytes, options([hit]))).rejects.toThrow(
+      /could not confirm that the mark on page 1 covers/
+    );
+  });
+
+  it('still leaves a hit it can find nowhere to the ink proof', async () => {
+    const { bytes, boxOf } = await fixture();
+    const quad = boxOf('HALVERSON');
+    const proof = await proveMarksCoverText(
+      bytes,
+      options([searchMark('Unreadable here', quad, pad(quad))])
+    );
+    expect(proof).toMatchObject({ proved: 0, unlocated: 1 });
+  });
+
+  it('leaves a name whose second line the file stores first to the ink proof', async () => {
+    const document = await PDFDocument.create();
+    const font = await document.embedFont(StandardFonts.Helvetica);
+    const page = document.addPage([612, 792]);
+    page.drawText('Pike', { x: X, y: 600, size: SIZE, font });
+    page.drawText('Halvorsen', { x: 400, y: 620, size: SIZE, font });
+    page.drawText('Halvorsen Pike', { x: X, y: 300, size: SIZE, font });
+    const quads = [
+      { x: 400, y: 617, width: 60, height: 14 },
+      { x: X, y: 597, width: 30, height: 14 },
+    ];
+    const hit = { page: 1, text: 'Halvorsen Pike', index: 0, quads };
+    const boxes = quads.map((quad, i) => ({
+      id: `m${i}`,
+      page: 1,
+      rect: pad(quad),
+      sourceMatch: hit,
+    }));
+    expect(await proveMarksCoverText(await document.save(), options(boxes))).toMatchObject({
+      unlocated: 1,
+    });
+  });
+
+  it.each([
+    ['Lee', 'Eel'],
+    ['Lee', 'feel'],
+    ['112-23', '213-21'],
+  ])('refuses a hit for %s that lies over %s', async (term, other) => {
+    const document = await PDFDocument.create();
+    const font = await document.embedFont(StandardFonts.Helvetica);
+    const page = document.addPage([612, 792]);
+    page.drawText(other, { x: X, y: 600, size: SIZE, font });
+    page.drawText(term, { x: X, y: 300, size: SIZE, font });
+    const quad = { x: X, y: 597, width: font.widthOfTextAtSize(other, SIZE), height: 14 };
+    const hit = searchMark(term, quad, pad(quad));
+    await expect(proveMarksCoverText(await document.save(), options([hit]))).rejects.toThrow(
+      /could not confirm that the mark on page 1 covers/
+    );
+  });
+
+  /** Text drawn at a height, in the order given, and a hit whose boxes are the first rows. */
+  async function reads(rows: [string, number, number][], term: string, boxes: [string, number][]) {
+    const document = await PDFDocument.create();
+    const font = await document.embedFont(StandardFonts.Helvetica);
+    const page = document.addPage([612, 792]);
+    for (const [text, x, y] of rows) page.drawText(text, { x, y, size: SIZE, font });
+    const quads = boxes.map(([text, index]) => {
+      const [row, left, y] = rows[index] ?? ['', 0, 0];
+      const x = left + font.widthOfTextAtSize(row.slice(0, row.indexOf(text)), SIZE);
+      return { x, y: y - 3, width: font.widthOfTextAtSize(text, SIZE), height: 14 };
+    });
+    const sourceMatch = { page: 1, text: term, index: 0, quads };
+    const marks = quads.map((quad, i) => ({ id: `m${i}`, page: 1, rect: pad(quad), sourceMatch }));
+    return proveMarksCoverText(await document.save(), options(marks));
+  }
+
+  it('accepts a name broken by a hyphen whose second line the file stores first', async () => {
+    const proof = await reads(
+      [
+        ['feather went home', X, 600],
+        ['Quill-', 500, 620],
+        ['Quillfeather', X, 300],
+      ],
+      'Quillfeather',
+      [
+        ['Quill-', 1],
+        ['feather', 0],
+      ]
+    );
+    expect(proof.unlocated).toBe(1);
+  });
+
+  it('accepts two lines out of order when a box catches a letter of the next word', async () => {
+    const proof = await reads(
+      [
+        ['Pike of Marrow Lane', X, 600],
+        ['Mr. Halvorsen', 380, 620],
+        ['Halvorsen Pike', X, 300],
+      ],
+      'Halvorsen Pike',
+      [
+        ['Halvorsen', 1],
+        ['Pike o', 0],
+      ]
+    );
+    expect(proof.unlocated).toBe(1);
+  });
+
+  it.each([
+    ['Ann Lee', 'Lee Ann'],
+    ['art he', 'heart'],
+    ['123-45-6789', '6789-45-123'],
+  ])('refuses %s over %s: the same pieces in another order', async (term, other) => {
+    const rows: [string, number, number][] = [
+      [other, X, 600],
+      [term, X, 300],
+    ];
+    await expect(reads(rows, term, [[other, 0]])).rejects.toThrow(/could not confirm/);
   });
 });

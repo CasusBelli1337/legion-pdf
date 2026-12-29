@@ -4,13 +4,14 @@
  * rebuilt page must neither become pixels nor silently vanish.
  */
 
+import { applyWithFixture as applyRedactions } from '@core/redact/raster.testkit';
+import { nodeRenderPort } from '@core/ops/scrub-render.testkit';
 import { PDFDocument, PDFHexString, PDFName, PDFString, StandardFonts } from 'pdf-lib';
 import type { PDFPage } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import type { RedactApplyOptions, RedactionBox } from '@shared/types';
 import { forensicHits } from '@core/ops/scrub-forensics.testkit';
 import { annotate } from '@core/ops/scrub-plant.testkit';
-import { applyRedactions } from './apply';
 import { fakePageRaster } from './raster.testkit';
 import { RedactionNotVerifiedError } from './types';
 
@@ -60,6 +61,7 @@ function options(overrides: Partial<RedactApplyOptions> = {}): RedactApplyOption
 }
 
 const ports = {
+  render: nodeRenderPort,
   rasterize: () =>
     Promise.resolve(fakePageRaster({ crop: { x: 0, y: 0, width: 300, height: 300 }, dpi: 72 })),
 };

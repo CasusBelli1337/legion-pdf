@@ -191,7 +191,7 @@ export function SelectionMenu(props: SelectionMenuProps) {
   const spot = useMenuSpot(shell, area);
   const { prefix, reading } = useMenuState(props);
   const { payload, progress, failed } = reading;
-  useCopyShortcut(payload, onClose);
+  useCopyShortcut(onClose);
   usePassageShown(payload, prefix.editing);
   const actions = deps ?? liveActionDeps();
 

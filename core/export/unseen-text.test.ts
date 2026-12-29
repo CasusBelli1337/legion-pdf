@@ -30,7 +30,7 @@ describe('lining export text up with the glyphs nobody can see', () => {
     const layout = page([run('Perrin Vale was never here', 22, 550), run('Visible line', 22, 300)]);
     const origin = { x: 50, y: 50 };
     const result = withoutUnseenRuns(layout, [HIDDEN_BOX], origin);
-    expect(result.leftOut).toBe(1);
+    expect(result.leftOut).toBe(5);
     expect(result.layout.runs.map((kept) => kept.text)).toEqual(['Visible line']);
   });
 

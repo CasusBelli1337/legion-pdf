@@ -29,6 +29,7 @@ import {
   scanNotes,
   scansWithin,
 } from './scan-pages';
+import { nullUnlessChanged } from './one-version';
 import { countOf } from '@shared/plural';
 
 export const PHASE_READ = 'Reading page layout';
@@ -136,7 +137,7 @@ async function glance(job: ExportJob, context: ExportContext): Promise<PageLayou
   for (const page of job.pages) {
     if (job.signal.aborted) throw new Error('The export was stopped.');
     const request = { docId: job.docId, page, pictures: false };
-    const response = await context.requestLayout(request).catch(() => null);
+    const response = await context.requestLayout(request).catch(nullUnlessChanged);
     if (response !== null && response.layout !== null) layouts.push(response.layout);
   }
   return layouts;

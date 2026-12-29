@@ -96,14 +96,14 @@ describe('exports leave out text nobody can see', () => {
 
 // R4-H3: what the rule can only call "could not check" is exported, and named.
 describe('exports name what could not be checked', () => {
-  async function halfCoveredPdf(): Promise<Uint8Array> {
+  async function halfCoveredPdf(coverHeight: number): Promise<Uint8Array> {
     const document = await PDFDocument.create({ updateMetadata: false });
     const font = (await document.embedFont(StandardFonts.Helvetica)).ref;
     const { context } = document;
     const content = [
       'BT /F1 12 Tf 72 700 Td (Ashford deposition) Tj ET',
       'BT /F1 12 Tf 72 500 Td (ZQXHALFCOVEREDASHFORD) Tj ET',
-      '0.5 g 72 495 80 20 re f',
+      `0.5 g 72 495 80 ${coverHeight} re f`,
     ].join('\n');
     const page = document.addPage([612, 792]);
     page.node.set(PDFName.Contents, context.register(context.stream(content)));
@@ -111,12 +111,21 @@ describe('exports name what could not be checked', () => {
     return document.save();
   }
 
-  it('the text export keeps a half-covered passage and says it could not check it', async () => {
-    const source = await openPdfText(await halfCoveredPdf());
-    const text = await source.pageText(1);
-    const report = source.leftOut?.();
-    await source.close();
-    expect(text).toContain('ZQXHALFCOVEREDASHFORD');
-    expect(report?.inDoubt.get(1)).toBe(1);
-  });
+  it.each([
+    { coverHeight: 14, expected: 'ZQXHALFCOVEREDASHFORD', omitted: 0 },
+    { coverHeight: 20, expected: 'ZVEREDASHFORD', omitted: 1 },
+  ])(
+    'keeps all doubtful letters and names them when the cover is $coverHeight pt high',
+    async ({ coverHeight, expected, omitted }) => {
+      const source = await openPdfText(await halfCoveredPdf(coverHeight));
+      try {
+        expect(await source.pageText(1)).toBe(`Ashford deposition\n${expected}`);
+        const report = source.leftOut?.();
+        expect(report?.inDoubt.get(1)).toBe(1);
+        expect(report?.passages.get(1)).toBe(omitted);
+      } finally {
+        await source.close();
+      }
+    }
+  );
 });

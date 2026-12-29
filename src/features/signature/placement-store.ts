@@ -16,7 +16,7 @@
 
 import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
-import type { PageMove, PdfPoint, SignatureAsset } from '@shared/types';
+import type { PageNews, PdfPoint, SignatureAsset } from '@shared/types';
 import { useAppStore } from '@renderer/app/store';
 import { followPages } from '@renderer/features/page-moves/follow';
 import type { Followed } from '@renderer/features/page-moves/follow';
@@ -60,7 +60,7 @@ export interface PlacementState {
    * moves with its page or goes with it. A signature left on the old page
    * number was being burned onto a different page at save (live QA, 2026-12-27).
    */
-  followPages(docId: string, move: PageMove): Followed<LivePlacement>;
+  followPages(docId: string, move: PageNews): Followed<LivePlacement>;
 }
 
 let counter = 0;
@@ -155,7 +155,7 @@ function movedPlacements(
   set: (state: Partial<PlacementState>) => void,
   current: PlacementState,
   docId: string,
-  move: PageMove
+  move: PageNews
 ): Followed<LivePlacement> {
   const followed = followPages(placementsFor(current.placements, docId), move);
   const kept = new Map(followed.kept.map((placement) => [placement.id, placement]));

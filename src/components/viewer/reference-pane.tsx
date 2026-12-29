@@ -16,6 +16,7 @@ import { NO_ROLES } from './page-classification';
 import { PageList } from './page-list';
 import { ReferenceHeader } from './reference-header';
 import { hasTabDrag, tabDragId } from './tab-drag';
+import { useSmartCopy } from './use-smart-copy';
 import { useReferenceView } from './use-reference-view';
 
 /** The header controls that belong to the pane rather than to its document. */
@@ -65,6 +66,7 @@ function EmptyReference({ chrome }: { chrome: PaneChrome }) {
 function LoadedReference({ session, chrome }: { session: DocumentSession; chrome: PaneChrome }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const view = useReferenceView(session.bytes, session.id, session.pageCount, scrollRef);
+  useSmartCopy(view.document, session.id, scrollRef, false);
   useSyncedPage(view.goToPage, chrome.isSynced);
 
   return (

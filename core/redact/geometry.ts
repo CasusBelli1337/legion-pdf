@@ -14,7 +14,8 @@
  */
 
 import type { PageSize, PdfRect } from '@shared/types';
-import { displaySize, displayToUserMatrix, normalizeRotation, rasterScale } from '@core/ocr';
+import { displaySize, displayToUserMatrix, rasterScale } from '@core/ocr';
+import { pageRotation } from '../page-frame';
 import { RedactionGeometryError } from './types';
 import type { PixelRect } from './types';
 
@@ -62,7 +63,7 @@ export function userRectToDisplay(rect: PdfRect, rotation: number, crop: PdfRect
     width: rect.width,
     height: rect.height,
   };
-  return TO_DISPLAY[normalizeRotation(rotation)](local, crop);
+  return TO_DISPLAY[pageRotation(rotation)](local, crop);
 }
 
 /**
@@ -74,13 +75,19 @@ export function displayRectToPixels(
   rect: PdfRect,
   display: PageSize,
   widthPx: number,
-  heightPx: number
+  heightPx: number,
+  scale?: number
 ): PixelRect {
   const { scaleX, scaleY } = rasterScale(display, widthPx, heightPx);
-  const left = Math.floor(rect.x / scaleX);
-  const right = Math.ceil((rect.x + rect.width) / scaleX);
-  const top = Math.floor((display.height - rect.y - rect.height) / scaleY);
-  const bottom = Math.ceil((display.height - rect.y) / scaleY);
+  // A ceil-sized canvas may have a spare row or column. It never stretches the ink.
+  const horizontal = (x: number) =>
+    scale === undefined || display.width * scale === widthPx ? x / scaleX : x * scale;
+  const vertical = (y: number) =>
+    scale === undefined || display.height * scale === heightPx ? y / scaleY : y * scale;
+  const left = Math.floor(horizontal(rect.x));
+  const right = Math.ceil(horizontal(rect.x + rect.width));
+  const top = Math.floor(vertical(display.height - rect.y - rect.height));
+  const bottom = Math.ceil(vertical(display.height - rect.y));
   const x = Math.max(0, Math.min(widthPx, left));
   const y = Math.max(0, Math.min(heightPx, top));
   const width = Math.max(0, Math.min(widthPx, right) - x);
@@ -100,7 +107,8 @@ export function pdfRectToPixels(
   rotation: number,
   crop: PdfRect,
   widthPx: number,
-  heightPx: number
+  heightPx: number,
+  scale?: number
 ): PixelRect {
   if (rect.width <= 0 || rect.height <= 0) {
     throw new RedactionGeometryError(
@@ -108,8 +116,14 @@ export function pdfRectToPixels(
         'it would destroy nothing.'
     );
   }
-  const display = displaySize(rotation, crop);
-  return displayRectToPixels(userRectToDisplay(rect, rotation, crop), display, widthPx, heightPx);
+  const display = displaySize(pageRotation(rotation), crop);
+  return displayRectToPixels(
+    userRectToDisplay(rect, rotation, crop),
+    display,
+    widthPx,
+    heightPx,
+    scale
+  );
 }
 
 /** Where the burned raster is drawn so the rebuilt page looks like the old one. */
@@ -129,14 +143,15 @@ export interface ImagePlacement {
  * and rotating by /Rotate puts the raster back exactly where it was seen.
  */
 export function imagePlacement(rotation: number, crop: PdfRect): ImagePlacement {
-  const display = displaySize(rotation, crop);
-  const matrix = displayToUserMatrix(rotation, crop);
+  const rotate = pageRotation(rotation);
+  const display = displaySize(rotate, crop);
+  const matrix = displayToUserMatrix(rotate, crop);
   return {
     x: matrix[4],
     y: matrix[5],
     width: display.width,
     height: display.height,
-    rotate: normalizeRotation(rotation),
+    rotate,
   };
 }
 
@@ -152,7 +167,7 @@ export function assertRasterMatchesPage(
   widthPx: number,
   heightPx: number
 ): PageSize {
-  const display = displaySize(rotation, crop);
+  const display = displaySize(pageRotation(rotation), crop);
   if (widthPx <= 0 || heightPx <= 0) {
     throw new RedactionGeometryError(
       `Page ${page} was photographed at ${widthPx}x${heightPx} pixels.`

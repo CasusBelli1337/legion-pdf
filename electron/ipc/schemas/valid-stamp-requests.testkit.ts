@@ -94,13 +94,20 @@ export const STAMP_AND_PIPELINE = {
     DOC,
     {
       boxes: [
-        { id: 'mark-1', page: 3, rect: RECT, sourceMatch: MATCH },
-        { id: 'mark-2', page: 3, rect: RECT },
+        {
+          id: 'mark-1',
+          page: 3,
+          rect: RECT,
+          sourceMatch: MATCH,
+          made: { revision: 0, page: 3 },
+        },
+        { id: 'mark-2', page: 3, rect: RECT, made: { revision: 0, page: 1 } },
       ],
       dpi: 300,
       reOcr: true,
       verifyStrings: ['Ashford'],
       keepQuotingComments: false,
+      revision: 0,
     },
   ],
   'redact:verify': [DOC, ['Ashford']],

@@ -66,6 +66,7 @@ vi.mock('../features/redact/redact-confirm-host', () => ({
 const { closeDocument, saveActive, saveActiveAs } = await import('./document-actions');
 const { useAppStore } = await import('./store');
 const { useRedactionStore } = await import('../features/redact/redaction-store');
+const { useFormStore } = await import('../features/forms/form-store');
 const { usePlacementStore } = await import('../features/signature/placement-store');
 
 const SOURCE_ID = 'doc-1';
@@ -103,6 +104,7 @@ function session(overrides: Partial<DocumentSession> = {}): DocumentSession {
     bytes: new Uint8Array([1, 2, 3]),
     pageCount: 4,
     dirty: false,
+    revision: 0,
     ...overrides,
   };
 }
@@ -127,6 +129,7 @@ const redact = {
   })),
 };
 
+const ops = { fillForm: vi.fn(async () => undefined) };
 const stamp = { signaturePlace: vi.fn(async () => undefined) };
 const appBridge = { confirmClose: vi.fn(async (): Promise<CloseChoice> => 'cancel') };
 const onProgress = vi.fn(
@@ -134,7 +137,7 @@ const onProgress = vi.fn(
 );
 
 vi.stubGlobal('window', {
-  librarius: { file: { ...AT_REST, ...file }, redact, stamp, app: appBridge, onProgress },
+  librarius: { file: { ...AT_REST, ...file }, ops, redact, stamp, app: appBridge, onProgress },
 });
 
 function mark(id: string, page: number): RedactionBox {
@@ -206,6 +209,24 @@ describe('the order the gates run in', () => {
   it('raises neither dialog on an ordinary save', async () => {
     await saveActive();
     expect(asked).toEqual([]);
+    expect(file.save).toHaveBeenCalledWith(SOURCE_ID);
+  });
+});
+
+describe('saving when a typed answer clears the mark over it', () => {
+  it('saves nothing the first time and says why, and saves when asked again', async () => {
+    markThis([mark('a', 3)]);
+    useFormStore.setState({ edits: { [SOURCE_ID]: { witness: 'Violet Dune' } } });
+    ops.fillForm.mockImplementationOnce(async () => {
+      const { rect } = mark('a', 3);
+      useRedactionStore.getState().followPages(SOURCE_ID, { changed: [{ page: 3, rect }] });
+    });
+
+    await saveActive();
+    expect(file.save).not.toHaveBeenCalled();
+    expect(useAppStore.getState().error).toMatch(/^Nothing was saved\..*Mark the answers again/);
+
+    await saveActive();
     expect(file.save).toHaveBeenCalledWith(SOURCE_ID);
   });
 });

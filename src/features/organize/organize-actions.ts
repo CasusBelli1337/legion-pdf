@@ -10,6 +10,7 @@ import { useAppStore } from '../../app/store';
 import { renamedFieldsSentence } from '../combine/combine-messages';
 import { writeTypedAnswers } from '../forms/save-filling';
 import { clearedToLeave } from '../redact/leave-guard';
+import { refuseMarkedSources } from '../redact/marked-sources';
 import { LONG_JOBS, clearedForLongJob, pageCountOf } from './long-job';
 import { openNewDocuments } from './new-documents';
 import { flattenReceipt } from './production-receipts';
@@ -70,6 +71,7 @@ export async function insertPagesFromFile(
   atPage: number,
   sourceFilePath: string
 ): Promise<string> {
+  refuseMarkedSources([{ filePath: sourceFilePath }], 'insert its pages');
   const result = await window.librarius.ops.insertFrom(docId, { atPage, sourceFilePath });
   const added = result.pagesOut - result.pagesIn;
   const inserted = `Inserted ${countOf(added, 'page')} at page ${atPage}.`;
@@ -97,6 +99,7 @@ export async function splitDocument(docId: string, ranges: string[]): Promise<st
 }
 
 export async function combineDocuments(sources: MergeSource[]): Promise<string> {
+  refuseMarkedSources(sources, 'combine');
   const result = await window.librarius.ops.merge({ sources, preserveBookmarks: true });
   await openNewDocuments([result.detail.docId]);
   const made = `Combined ${countOf(sources.length, 'file')} into one ${digits(result.pagesOut)}-page document in a new tab.`;

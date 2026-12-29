@@ -1,7 +1,9 @@
+import { applyWithFixture as applyRedactions } from '@core/redact/raster.testkit';
+import { nodeRenderPort } from '@core/ops/scrub-render.testkit';
 import { describe, expect, it, vi } from 'vitest';
 import type { RedactApplyOptions, RedactionBox } from '@shared/types';
 import { containsText, makeTestPdf, pageRotations, pageWidths } from '@core/ops/test-fixtures';
-import { applyRedactions, PHASE_RASTERIZE, PHASE_VERIFY } from './apply';
+import { PHASE_RASTERIZE, PHASE_VERIFY } from './apply';
 import { fakePageRaster, pixelAt } from './raster.testkit';
 import { NoRedactionMarksError, RedactionNotVerifiedError } from './types';
 import type { PageRaster } from './types';
@@ -79,6 +81,7 @@ describe('applyRedactions', () => {
     expect(containsText(before, SECRET)).toBe(true);
 
     const outcome = await applyRedactions(before, options([mark(1)]), {
+      render: nodeRenderPort,
       rasterize: rasterPort([
         { width: 200, height: 300 },
         { width: 201, height: 300 },
@@ -112,6 +115,7 @@ describe('applyRedactions', () => {
       ],
     });
     const outcome = await applyRedactions(before, options([mark(1)]), {
+      render: nodeRenderPort,
       rasterize: rasterPort([
         { width: 200, height: 300, rotation: 270 },
         { width: 201, height: 300 },
@@ -126,6 +130,7 @@ describe('applyRedactions', () => {
   it('paints the marked pixels black on the burned raster it rebuilt from', async () => {
     const before = await twoPages();
     const outcome = await applyRedactions(before, options([mark(1)]), {
+      render: nodeRenderPort,
       rasterize: rasterPort([
         { width: 200, height: 300 },
         { width: 201, height: 300 },
@@ -145,6 +150,7 @@ describe('applyRedactions', () => {
       before,
       options([mark(1, 'a'), mark(1, 'b'), drawn(2)], { verifyStrings: [SURVIVOR] }),
       {
+        render: nodeRenderPort,
         rasterize: rasterPort([
           { width: 200, height: 300 },
           { width: 201, height: 300 },
@@ -165,6 +171,7 @@ describe('applyRedactions', () => {
   it('destroys only the marked instance and reports the unmarked one', async () => {
     const before = await secretOnBothPages();
     const outcome = await applyRedactions(before, options([mark(1)]), {
+      render: nodeRenderPort,
       rasterize: rasterPort([
         { width: 200, height: 300 },
         { width: 200, height: 300 },
@@ -190,6 +197,7 @@ describe('applyRedactions', () => {
     const misplaced: RedactionBox = { ...mark(1, 'stray'), sourceMatch: HIT_ON_PAGE_2 };
     await expect(
       applyRedactions(before, options([mark(1), misplaced]), {
+        render: nodeRenderPort,
         rasterize: rasterPort([
           { width: 200, height: 300 },
           { width: 200, height: 300 },
@@ -203,6 +211,7 @@ describe('applyRedactions', () => {
     const misplaced: RedactionBox = { ...mark(1, 'stray'), sourceMatch: HIT_ON_PAGE_2 };
     await expect(
       applyRedactions(before, options([mark(1), misplaced]), {
+        render: nodeRenderPort,
         rasterize: rasterPort([
           { width: 200, height: 300 },
           { width: 200, height: 300 },
@@ -215,6 +224,7 @@ describe('applyRedactions', () => {
     const before = await twoPages();
     const onProgress = vi.fn();
     await applyRedactions(before, options([mark(1)]), {
+      render: nodeRenderPort,
       rasterize: rasterPort([
         { width: 200, height: 300 },
         { width: 201, height: 300 },
@@ -228,7 +238,7 @@ describe('applyRedactions', () => {
   it('refuses to run with nothing marked', async () => {
     const before = await twoPages();
     await expect(
-      applyRedactions(before, options([]), { rasterize: rasterPort([]) })
+      applyRedactions(before, options([]), { render: nodeRenderPort, rasterize: rasterPort([]) })
     ).rejects.toThrow(NoRedactionMarksError);
   });
 
@@ -236,6 +246,7 @@ describe('applyRedactions', () => {
     const before = await twoPages();
     await expect(
       applyRedactions(before, options([mark(1)]), {
+        render: nodeRenderPort,
         rasterize: () => Promise.resolve({ png: new Uint8Array(0), widthPx: 0, heightPx: 0 }),
       })
     ).rejects.toThrow(/came out as an empty picture/);

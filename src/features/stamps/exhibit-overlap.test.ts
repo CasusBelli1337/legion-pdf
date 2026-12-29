@@ -5,8 +5,9 @@ import {
   useDocumentPromptStore,
 } from '@renderer/features/organize/document-prompt';
 import { EXHIBIT_START } from './exhibit-form';
-import { clearedToStamp, stampArea, wordsIn } from './exhibit-overlap';
+import { clearedToStamp, runsIn, stampArea } from './exhibit-overlap';
 import type { TextRun } from './exhibit-overlap';
+import { useRedactionStore } from '../redact/redaction-store';
 
 const PAGE = { width: 612, height: 792 };
 /** pdf.js' transform for an upright letter page: the same points, measured from the top. */
@@ -47,6 +48,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   answerPrompt(CANCELLED);
+  useRedactionStore.setState({ docId: null, marks: [], shelf: {} });
   vi.unstubAllGlobals();
 });
 
@@ -63,17 +65,38 @@ describe('where a stamp lands', () => {
 
   it('finds the words in the way, and only those', () => {
     const area = stampArea('bottom-right', PAGE, size, 24);
-    expect(wordsIn(area, [BODY, STAMP], UPRIGHT)).toBe('EXHIBIT A');
-    expect(wordsIn(area, [BODY], UPRIGHT)).toBe('');
+    expect(runsIn(area, [BODY, STAMP], UPRIGHT)).toEqual([STAMP]);
+    expect(runsIn(area, [BODY], UPRIGHT)).toEqual([]);
   });
 
   it('looks at the corner the attorney sees on a turned page', () => {
     const area = stampArea('top-left', { width: 792, height: 612 }, size, 24);
-    expect(wordsIn(area, [run('EXHIBIT A', 24, 30, 80)], TURNED)).toBe('EXHIBIT A');
+    expect(runsIn(area, [run('EXHIBIT A', 24, 30, 80)], TURNED)).toHaveLength(1);
   });
 });
 
 describe('stamping where a stamp already sits', () => {
+  it.each<[string, TextRun, string]>([
+    ['the run a mark touches', STAMP, 'Page 1 already has text where'],
+    [
+      'the words beside it',
+      run('Bates 0007', 500, 26, 60),
+      'Page 1 already has “Bates 0007” where',
+    ],
+  ])('never quotes words under a pending mark: %s', async (_name, other, said) => {
+    runs = other === STAMP ? [STAMP] : [STAMP, other];
+    // Over one letter of the stamp's line; the attorney is on another tab by now.
+    const mark = { id: 'm', page: 1, rect: { x: 580, y: 25, width: 2, height: 10 } };
+    useRedactionStore.setState({ docId: 'other', marks: [], shelf: { d1: [mark] } });
+    const asked = clearedToStamp(session, form, [1]);
+    await vi.waitFor(() => expect(useDocumentPromptStore.getState().prompt).not.toBeNull());
+    const message = useDocumentPromptStore.getState().prompt?.message ?? '';
+    expect(message).toContain(said);
+    expect(message).not.toContain('EXHIBIT');
+    answerPrompt(CANCELLED);
+    await asked;
+  });
+
   it('stamps an empty corner at once', async () => {
     runs = [BODY];
     await expect(clearedToStamp(session, form, [1])).resolves.toBe(true);

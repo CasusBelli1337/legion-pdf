@@ -6,6 +6,7 @@
 
 export { PHASE_RASTERIZE, PHASE_REBUILD, PHASE_VERIFY, applyRedactions } from './apply';
 export type { RedactPorts, RedactProgress, RedactionOutcome } from './apply';
+export { proveSavedBars } from './saved-proof';
 export { burnRects } from './burn';
 export type { BurnResult } from './burn';
 export { REDACTED_TITLE, carryMetadata, redactTitles } from './carry-over';

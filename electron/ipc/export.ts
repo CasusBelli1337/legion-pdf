@@ -201,6 +201,7 @@ export function registerExportHandlers(context: IpcContext): void {
     bytesOf: (docId) => context.store.bytes(docId),
     fileNameOf: (docId) => context.store.session(docId).fileName,
     pageCountOf: (docId) => context.store.session(docId).pageCount,
+    currentVersion: (docId) => context.store.currentVersion(docId),
     emitProgress: (event) => context.emitProgress(IPC.export.progress, event),
     sizeOf: async (path) => (await stat(path)).size,
   });

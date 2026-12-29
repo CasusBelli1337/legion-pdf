@@ -28,6 +28,7 @@ import { writeFileAtomic } from '../services/atomic-write';
 import { devOverride } from '../services/dev-overrides';
 import { heavyWork } from '../services/heavy-work';
 import { NotGrantedError, pathGrants } from '../services/path-grants';
+import { ADDS_ONLY } from '../services/page-ledger';
 import { readPdfFile } from '../services/pdf-intake';
 import type { IpcContext } from './context';
 import { handle } from './guard';
@@ -152,7 +153,7 @@ export function registerOcrHandlers(context: IpcContext): void {
     IPC.ocr.run,
     async (_event, docId: string, options: OcrOptions): Promise<OcrRunReceipt> => {
       const { bytes, ...receipt } = await service.run(docId, context.store.bytes(docId), options);
-      await context.store.setBytes(docId, bytes);
+      await context.store.setBytes(docId, bytes, undefined, undefined, undefined, ADDS_ONLY);
       return receipt;
     }
   );

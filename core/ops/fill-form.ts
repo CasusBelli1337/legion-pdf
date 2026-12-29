@@ -22,6 +22,7 @@ import {
 import type { PDFDocument, PDFField, PDFForm } from 'pdf-lib';
 import type { FillFormDetail, FillFormOptions, OpResult } from '@shared/types';
 import { drawFieldAnswer, hasBoxes } from './field-appearance';
+import { areasOf } from './field-areas';
 import { finish, loadPdf } from './pdf-io';
 import type { ProgressReporter } from './pdf-io';
 
@@ -123,13 +124,19 @@ export async function fillFormFields(
   const pagesIn = document.getPageCount();
   const form = document.getForm();
 
-  let applied = 0;
+  const written: PDFField[] = [];
   for (const [index, entry] of options.values.entries()) {
     onProgress?.(index + 1, total);
-    applyValue(fieldOrThrow(form, entry.name), entry.name, entry.value);
-    applied += 1;
+    const field = fieldOrThrow(form, entry.name);
+    applyValue(field, entry.name, entry.value);
+    written.push(field);
   }
   await redrawAnswers(document, form, new Set(options.values.map((entry) => entry.name)));
 
-  return finish(document, pagesIn, pagesIn, { requested: total, applied }, 'filled form');
+  const detail = {
+    requested: total,
+    applied: written.length,
+    areas: areasOf(document, written),
+  };
+  return finish(document, pagesIn, pagesIn, detail, 'filled form');
 }

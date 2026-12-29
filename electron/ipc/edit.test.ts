@@ -33,8 +33,8 @@ describe('edit handler registration', () => {
 
   it('keeps a dry run out of the store and tags a real edit for undo', () => {
     const source = sourceOf(MAIN_HANDLERS);
-    expect(source).toContain(
-      'if (options.dryRun !== true) await store.setBytes(docId, result.bytes, TEXT_EDIT_TAG)'
+    expect(source).toMatch(
+      /if \(options\.dryRun !== true\) \{\s+const touched = \[options\.page\];\s+await store\.setBytes\(docId, result\.bytes, TEXT_EDIT_TAG,/
     );
     expect(source).toContain("export const TEXT_EDIT_TAG = 'text-edit'");
   });

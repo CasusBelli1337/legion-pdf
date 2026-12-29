@@ -6,6 +6,9 @@ import path from 'node:path';
 import { createSelectCopyEngine } from './engine';
 import { createPdfjsSource } from './pdfjs-source';
 import type { SelectedRun } from './dom-selection';
+import { everyPageChecked } from './checked.testkit';
+
+everyPageChecked();
 
 const ROOT = path.join(import.meta.dirname, '../../..');
 const FIXTURES = path.join(ROOT, 'qa/fixtures');

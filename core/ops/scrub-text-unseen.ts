@@ -17,11 +17,14 @@
 
 import type { PDFDocument } from 'pdf-lib';
 import type { PdfRect } from '@shared/types';
+import { fontCodecsOf, type FontCodec } from '../edit/font-codec';
+import type { ShownGlyph } from '../edit/text-runs';
+import { exportGlyphsByBox, type ExportGlyph } from '../export/export-glyphs';
 import { readLayerState, type LayerState } from './scrub-layers-state';
 import type { RenderBook } from './scrub-render-book';
 import type { ShowVerdicts, Verdict } from './scrub-text-classify';
 import { isDoubt } from './scrub-text-show';
-import { readablePage } from './scrub-text-read';
+import { readablePage, type PageReading } from './scrub-text-read';
 import { Turn } from '../streams/turn';
 
 export interface UnseenGlyphs {
@@ -44,6 +47,51 @@ const UNSEEN: ReadonlySet<Verdict> = new Set<Verdict>(['hidden', 'outside']);
 /** The text-recognition layer of a scan stays even on a layer: see the file comment. */
 function isUnseen(verdict: Verdict, layerOff: boolean): boolean {
   return UNSEEN.has(verdict) || (layerOff && verdict !== 'ocr');
+}
+
+function placedIn(
+  entry: ShowVerdicts,
+  decode: (glyph: ShownGlyph) => string | undefined
+): ExportGlyph[] {
+  const { show } = entry;
+  const [a, b] = show.matrix;
+  const scale = (Math.hypot(a, b) || 1) * (Math.sign(show.before.horizontal * show.size) || 1);
+  return show.items.flatMap((item, index) =>
+    item.kind === 'glyphs'
+      ? item.glyphs.map((glyph, at) => ({
+          origin: glyph.origin,
+          dx: a / scale,
+          dy: b / scale,
+          text: decode(glyph),
+          unseen: isUnseen(entry.glyphs[index]?.[at] ?? 'visible', entry.layerOff),
+          colorHex: show.fillColor,
+          renderMode: show.renderMode,
+        }))
+      : []
+  );
+}
+
+function rememberExportGlyphs(boxes: readonly PdfRect[], reading: PageReading): void {
+  const codecs = exportCodecs(reading);
+  const { shows, formShows } = reading.verdicts;
+  const own = shows.flatMap((entry) => {
+    const codec = codecs.get(entry.show.fontName);
+    return placedIn(entry, (glyph) => codec?.decode(glyph.code));
+  });
+  exportGlyphsByBox.set(boxes, [
+    ...own,
+    ...formShows.flatMap((entry) => placedIn(entry, () => undefined)),
+  ]);
+}
+
+function exportCodecs(reading: PageReading): ReadonlyMap<string, FontCodec> {
+  try {
+    return fontCodecsOf(reading.page.node.Resources());
+  } catch {
+    // A bad Unicode map makes the text alignment uncertain. The unseen boxes
+    // are already known and must still reach the exporters.
+    return new Map();
+  }
 }
 
 /** The boxes of one show's glyphs whose verdict passes `wanted`. */
@@ -79,15 +127,18 @@ async function unseenOnPage(
   document: PDFDocument,
   page: number,
   layers: LayerState | undefined,
-  book: RenderBook | undefined
+  book: RenderBook | undefined,
+  forExport: boolean
 ): Promise<UnseenGlyphs> {
   const reading = await readablePage(document, page, layers, book);
   const shows = reading === null ? [] : [...reading.verdicts.shows, ...reading.verdicts.formShows];
   const found = shows.map((show) => boxesIn(show, isUnseen)).filter((boxes) => boxes.length > 0);
   const open = shows.map((show) => boxesIn(show, isDoubtful)).filter((boxes) => boxes.length > 0);
+  const boxes = found.flat();
+  if (forExport && reading !== null && boxes.length > 0) rememberExportGlyphs(boxes, reading);
   return {
     page,
-    boxes: found.flat(),
+    boxes,
     runs: found.length,
     unreadable: reading === null,
     doubtful: open.flat(),
@@ -101,7 +152,7 @@ export function unseenPageReader(
   book?: RenderBook
 ): (page: number) => Promise<UnseenGlyphs> {
   const layers = layersOf(document);
-  return (page) => unseenOnPage(document, page, layers, book);
+  return (page) => unseenOnPage(document, page, layers, book, false);
 }
 
 /** Every page's unseen glyphs. A scan's text-recognition (OCR) layer is NOT unseen: exporting a scan's text is the point. */
@@ -109,12 +160,12 @@ export async function unseenGlyphs(
   document: PDFDocument,
   book?: RenderBook
 ): Promise<UnseenGlyphs[]> {
-  const readOne = unseenPageReader(document, book);
+  const layers = layersOf(document);
   const pages: UnseenGlyphs[] = [];
   const turn = new Turn();
   for (let page = 1; page <= document.getPageCount(); page += 1) {
     await turn.giveWay();
-    pages.push(await readOne(page));
+    pages.push(await unseenOnPage(document, page, layers, book, true));
   }
   return pages;
 }

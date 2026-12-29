@@ -4,10 +4,11 @@
  * kept searchable.
  */
 
+import { applyWithFixture as applyRedactions } from '@core/redact/raster.testkit';
+import { nodeRenderPort } from '@core/ops/scrub-render.testkit';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import type { RedactApplyOptions } from '@shared/types';
-import { applyRedactions } from './apply';
 import { fakePageRaster } from './raster.testkit';
 import { RedactionNotVerifiedError } from './types';
 import { verifyRedaction } from './verify';
@@ -15,6 +16,7 @@ import { verifyRedaction } from './verify';
 const TERM = 'MARKERECHOQ5 Ashford';
 
 const ports = {
+  render: nodeRenderPort,
   rasterize: () =>
     Promise.resolve(fakePageRaster({ crop: { x: 0, y: 0, width: 300, height: 300 }, dpi: 72 })),
 };

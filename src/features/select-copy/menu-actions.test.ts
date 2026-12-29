@@ -1,4 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  forgetPage,
+  FOUND_BEFORE_CHANGE,
+  notePageShown,
+  pagesNow,
+} from '@renderer/features/page-moves/pages-now';
+import type { PDFDocumentProxy } from '@renderer/lib/pdfjs';
 import type { HighlightOptions, TextMatch } from '@shared/types';
 import { useRedactionStore } from '../redact/redaction-store';
 import type { CommentDraft } from '../comments/comments-store';
@@ -55,6 +62,7 @@ function recorder(overrides: Partial<SelectionActionDeps> = {}): Recorded {
       },
       markRedactions: (docId, matches) => {
         redactions.push({ docId, matches });
+        return true;
       },
       startComment: (draft) => {
         comments.push(draft);
@@ -74,6 +82,7 @@ function recorder(overrides: Partial<SelectionActionDeps> = {}): Recorded {
 
 const PAYLOAD: SelectionPayload = {
   docId: 'doc-1',
+  readOn: pagesNow('doc-1'),
   text: 'A. I did not read the whole document.',
   cite: {
     basis: 'printed',
@@ -87,6 +96,7 @@ const PAYLOAD: SelectionPayload = {
   count: { pages: 1, firstPage: 5, lastPage: 5, lines: 1, pagesWithoutText: [] },
   marksWithheld: false,
   unmarkedPages: [],
+  uncheckedPages: [],
   pages: [
     {
       page: 5,
@@ -230,16 +240,29 @@ describe('redact', () => {
 });
 
 describe('the live redaction wiring', () => {
+  it('marks nothing while any page of the selection shows its old words', () => {
+    // Page 6 stands as it was before a change; the version the selection was read on is today's.
+    notePageShown(PAYLOAD.docId, 6, {} as PDFDocumentProxy);
+    const live = { ...PAYLOAD, readOn: pagesNow(PAYLOAD.docId) };
+    expect(() => redactSelection(live, liveActionDeps())).toThrow(FOUND_BEFORE_CHANGE);
+    expect(useRedactionStore.getState().marks).toEqual([]);
+    forgetPage(PAYLOAD.docId, 6);
+    redactSelection(live, liveActionDeps());
+    expect(new Set(useRedactionStore.getState().marks.map(({ page }) => page))).toEqual(
+      new Set([5, 6])
+    );
+  });
+
   beforeEach(() => {
     useRedactionStore.setState({ docId: null, marks: [], shelf: {}, selectedId: null });
   });
 
   it('produces marks the redaction panel can already apply', () => {
     const deps: SelectionActionDeps = recorder({
-      markRedactions: (docId, matches) => {
+      markRedactions: (docId, matches, readOn) => {
         const store = useRedactionStore.getState();
         store.forDocument(docId);
-        useRedactionStore.getState().markMatches(matches);
+        return useRedactionStore.getState().markMatches(matches, readOn);
       },
     }).deps;
     redactSelection(PAYLOAD, deps);
@@ -249,6 +272,15 @@ describe('the live redaction wiring', () => {
     expect(marks).toHaveLength(3);
     expect(new Set(marks.map((mark) => mark.id)).size).toBe(3);
     expect(marks.every((mark) => mark.sourceMatch !== undefined)).toBe(true);
+  });
+
+  it('says so, and marks nothing, when the pages changed after the selection was read', () => {
+    const stale = { docId: 'doc-1', revision: 3, news: 0 };
+    for (const readOn of [stale, null])
+      expect(() => redactSelection({ ...PAYLOAD, readOn }, liveActionDeps())).toThrow(
+        FOUND_BEFORE_CHANGE
+      );
+    expect(useRedactionStore.getState().marks).toEqual([]);
   });
 });
 

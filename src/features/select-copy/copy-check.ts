@@ -19,6 +19,23 @@ export class PartialCopyError extends Error {
   }
 }
 
+/** Words nobody can see may be among these. Nothing was put on the clipboard. */
+export class UncheckedCopyError extends Error {
+  constructor(pages: readonly number[]) {
+    const many = pages.length > 1;
+    super(
+      `Nothing was copied. ${many ? 'Pages' : 'Page'} ${pages.join(', ')} could not be checked for ` +
+        'text nobody can see, which would have been copied along with the rest.'
+    );
+    this.name = 'UncheckedCopyError';
+  }
+}
+
+/** Every way text reaches the clipboard passes here. */
+export function refuseUnchecked(pages: readonly number[]): void {
+  if (pages.length > 0) throw new UncheckedCopyError(pages);
+}
+
 export interface CopyCount {
   /** Pages the selection spans, first and last included. */
   pages: number;

@@ -7,7 +7,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { acquireDocument, releaseDocument } from '../components/viewer/pdf-document-cache';
 import { loadDocument } from './pdfjs';
-import { rasterizePage } from './rasterize';
+import type { RasterRequest, RasterResponse } from '@shared/types';
+import { registerRasterResponder, rasterizePage } from './rasterize';
 import { KEEP_MS } from './raster-lender';
 import { readingPage } from './shared-page';
 
@@ -131,4 +132,43 @@ describe('leaving the shared document as it was', () => {
     await rasterizePage(bytes, 1, 300);
     expect(fake.pdfPage.cleanup).toHaveBeenCalledTimes(1);
   });
+});
+
+it('draws a redaction from the held version and ships the frame with its pixels', async () => {
+  const frame = { ref: { num: 7, gen: 1 }, view: [1, 2, 3, 4], rotate: 90, userUnit: 2 };
+  Object.assign(fake.pdfPage, frame);
+  const read = vi.fn(async () => ({ bytes, pageCount: 3 }));
+  let receive: (request: RasterRequest) => void = () => {
+    throw new Error('Not registered.');
+  };
+  let resolve: (response: RasterResponse) => void = () => {
+    throw new Error('No receiver.');
+  };
+  const promise = new Promise<RasterResponse>((accept) => {
+    resolve = accept;
+  });
+  vi.stubGlobal('window', {
+    librarius: {
+      file: { read },
+      raster: {
+        onRequest: (handler: typeof receive) => {
+          receive = handler;
+          return vi.fn();
+        },
+        respond: resolve,
+      },
+    },
+  });
+  const fromTab = vi.fn();
+  const close = registerRasterResponder(fromTab);
+  const request = { docId: 'source', requestId: 'one', redaction: 'version', page: 1, dpi: 72 };
+  receive(request);
+  expect((await promise).frame).toEqual({ ...frame, viewport: { width: 10, height: 10 } });
+  expect(fromTab).not.toHaveBeenCalled();
+  expect(read).toHaveBeenCalledExactlyOnceWith('source');
+  receive({ ...request, forget: true });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(fake.destroy).toHaveBeenCalledOnce();
+  close();
+  vi.restoreAllMocks();
 });

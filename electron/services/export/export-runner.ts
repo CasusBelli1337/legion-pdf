@@ -27,6 +27,7 @@ import type {
 } from '@shared/types';
 import { EXPORTERS } from './exporter';
 import type { Exporter, ExporterContext, ExportJob } from './exporter';
+import { fromOneVersion } from './one-version';
 import { countOf } from '@shared/plural';
 
 export interface ExportRunnerDeps {
@@ -34,6 +35,8 @@ export interface ExportRunnerDeps {
   bytesOf(docId: string): Uint8Array;
   fileNameOf(docId: string): string;
   pageCountOf(docId: string): number;
+  /** Asked when the export begins; answers whether the document is still that version. */
+  currentVersion(docId: string): () => boolean;
   emitProgress(event: ProgressEvent): void;
   /** Bytes on disk for a finished file. The zero-byte guard reads this. */
   sizeOf(path: string): Promise<number>;
@@ -80,7 +83,7 @@ export class ExportRunner {
     try {
       const result = await this.exporterFor(options.format)(
         this.jobFor(docId, options, pages, controller.signal),
-        this.deps.context
+        fromOneVersion(docId, this.deps.currentVersion(docId), this.deps.context)
       );
       await this.assertComplete(result, info, pages.length);
       return result;

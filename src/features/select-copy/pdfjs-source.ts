@@ -46,19 +46,23 @@ export function toTextItems(items: readonly unknown[]): TextItemLike[] {
  * The glyphs nobody can see on a page, asked of main once per page (R3-H2):
  * Copy leaves text on them out, the same rule the exports use. Page by page,
  * because waiting for the whole of a 500-page file left the first page's line
- * numbers selectable for its first four seconds. A main that cannot answer
- * leaves Copy as it was.
+ * numbers selectable for its first four seconds. Null when main could not answer,
+ * or could not judge the page: then its text is not copied, and is asked about again.
  */
-function unseenLoader(docId: string): (page: number) => Promise<readonly PdfRect[]> {
-  const asked = new Map<number, Promise<readonly PdfRect[]>>();
+function unseenLoader(docId: string): (page: number) => Promise<readonly PdfRect[] | null> {
+  const asked = new Map<number, Promise<readonly PdfRect[] | null>>();
   return (page) => {
     const known = asked.get(page);
     if (known !== undefined) return known;
     const pending = Promise.resolve()
       .then(() => window.librarius.ops.unseenText(docId, [page]))
-      .then((pages) => pages.find((each) => each.page === page)?.boxes ?? [])
-      .catch(() => []);
+      .then((pages) => pages.find((each) => each.page === page))
+      .then((found) => (found === undefined || found.unreadable ? null : found.boxes))
+      .catch(() => null);
     asked.set(page, pending);
+    void pending.then((boxes) => {
+      if (boxes === null) asked.delete(page);
+    });
     return pending;
   };
 }
@@ -90,9 +94,11 @@ export function createPdfjsSource(
       const viewport = pdfPage.getViewport({ scale: 1 });
       const content = await pdfPage.getTextContent();
       const origin = originOf(pdfPage.view);
-      const items = withoutUnseen(toTextItems(content.items), await unseenOn(page));
+      const unseen = await unseenOn(page);
+      const items = withoutUnseen(toTextItems(content.items), unseen ?? []);
       return {
         page,
+        unchecked: unseen === null,
         // The classifier measures from the page's corner; a box that starts elsewhere is moved to it.
         items: atOrigin(origin)
           ? items

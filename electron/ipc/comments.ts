@@ -31,6 +31,7 @@ import {
 } from '@core/comments';
 import { writeFileAtomic } from '../services/atomic-write';
 import { chooseSaveFile } from '../services/native-dialogs';
+import { ADDS_ONLY } from '../services/page-ledger';
 import { pathGrants } from '../services/path-grants';
 import type { IpcContext } from './context';
 import { handle } from './guard';
@@ -69,7 +70,7 @@ async function exportSummary(
 export function registerCommentHandlers(context: IpcContext): void {
   const { store } = context;
   const keep = async (docId: string, result: Change): Promise<Change> => {
-    await store.setBytes(docId, result.bytes, COMMENT_TAG);
+    await store.setBytes(docId, result.bytes, COMMENT_TAG, undefined, undefined, ADDS_ONLY);
     return result;
   };
 

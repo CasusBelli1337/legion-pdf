@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { PDFDocument, degrees } from 'pdf-lib';
+import { linesByPage, SHARED_LINE, sharingPdf } from '../shared-contents.testkit';
 import { sanitizeToFont, writeTextLayer } from './text-layer';
 import { EmptyOcrPageError } from './types';
 import type { OcrPageWords, OcrWord } from './types';
@@ -29,6 +30,20 @@ function page(words: OcrWord[], overrides: Partial<OcrPageWords> = {}): OcrPageW
 }
 
 describe('writeTextLayer', () => {
+  it('writes each page its own words when pages share one list of instructions', async () => {
+    const document = await PDFDocument.load(await sharingPdf('list'));
+    for (const each of document.getPages()) each.setSize(612, 792);
+    const { bytes } = await writeTextLayer(await document.save(), [
+      page([word('PAGEONE', 300, 300, 600, 350)]),
+      page([word('PAGETWO', 300, 300, 600, 350)], { page: 2 }),
+    ]);
+    expect(await linesByPage(bytes)).toEqual([
+      `${SHARED_LINE} PAGEONE`,
+      `${SHARED_LINE} PAGETWO`,
+      SHARED_LINE,
+    ]);
+  });
+
   it('makes a scanned page searchable, at the position Tesseract found the word', async () => {
     // "SUPERIOR" as real Tesseract reported it on a 300 DPI letter-size raster.
     const result = await writeTextLayer(await blankPdf(), [

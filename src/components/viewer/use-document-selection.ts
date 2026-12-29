@@ -14,6 +14,7 @@ import { useEffect } from 'react';
 import type { RefObject } from 'react';
 import { coversRange, extendRange, rangeFromDrag, wholeDocument } from '../../lib/document-range';
 import type { DocumentPosition, DocumentRange } from '../../lib/document-range';
+import { pagesLoaded, textShown, type PagesRead } from '../../features/page-moves/pages-now';
 import { dragSide, resetBlockDrag } from './caption-drag';
 import { keepLiveSelectionInDocument } from './document-selection';
 import {
@@ -30,6 +31,7 @@ import {
   isSelectionPinned,
   onShowSelection,
   releaseSelection,
+  selectionReadOn,
 } from './selection-model';
 
 /** Keys that move the end of a selection when Shift is down. */
@@ -54,11 +56,13 @@ interface Gesture {
   anchor: DocumentPosition | null;
   /** The selection a Shift+click is extending, held from the press. */
   extending: DocumentRange | null;
+  /** What the pressed page showed; null when it had not been redrawn since a change. */
+  read: PagesRead | null;
   /** True once the gesture has set the held selection itself; the button coming up changes nothing. */
   settled?: boolean;
 }
 
-interface Tracker {
+export interface Tracker {
   container: HTMLElement;
   docId: string;
   pageCount: number;
@@ -75,12 +79,38 @@ function pressPlace(tracker: Tracker, event: PointerEvent): 'ignored' | 'pages' 
   return target !== null && tracker.container.contains(target) ? 'pages' : 'elsewhere';
 }
 
+/** What the pressed page shows. Both ends have to be today's: an extension keeps its other end's word. */
+function readAtPress(
+  { docId }: Tracker,
+  target: EventTarget | null,
+  isExtending: boolean
+): PagesRead | null {
+  const pressed = target instanceof Element ? target.closest('[data-page]') : null;
+  const shown =
+    pressed === null ? null : textShown(docId, Number(pressed.getAttribute('data-page')));
+  return shown !== null && isExtending ? selectionReadOn(docId) : shown;
+}
+
+/**
+ * `read`, unless an end just read off the screen came from a page that still shows its
+ * old text. The pages between the ends are looked at where the selection is held.
+ */
+function readAtBothEnds(
+  { docId }: Tracker,
+  { start, end }: DocumentRange,
+  read: PagesRead | null
+): PagesRead | null {
+  const isToday = [start, end].every(({ page }) => textShown(docId, page) !== null);
+  return isToday ? read : null;
+}
+
 function gestureFor(tracker: Tracker, event: PointerEvent): Gesture | null {
   const place = pressPlace(tracker, event);
   if (place === 'ignored') return null;
-  if (place === 'elsewhere') return { onPages: false, anchor: null, extending: null };
+  if (place === 'elsewhere') return { onPages: false, anchor: null, extending: null, read: null };
   const extending = event.shiftKey ? documentSelection(tracker.docId) : null;
-  return { onPages: true, anchor: extending?.start ?? null, extending };
+  const read = readAtPress(tracker, event.target, extending !== null);
+  return { onPages: true, anchor: extending?.start ?? null, extending, read };
 }
 
 /** While the button is down: the held selection is the drag's start to wherever it has reached. */
@@ -90,7 +120,8 @@ function followDrag(tracker: Tracker, gesture: Gesture): void {
   const onScreen = domRangeOf(selection, tracker.container);
   if (onScreen === null) return;
   gesture.anchor ??= onScreen.start;
-  holdSelection(tracker.docId, rangeFromDrag(gesture.anchor, onScreen));
+  const read = readAtBothEnds(tracker, onScreen, gesture.read);
+  holdSelection(tracker.docId, rangeFromDrag(gesture.anchor, onScreen), read);
 }
 
 /**
@@ -111,13 +142,13 @@ function shiftClick(tracker: Tracker, event: MouseEvent): void {
   const active = globalThis.document.activeElement;
   if (isEditable(active)) (active as HTMLElement).blur();
   const range = extendRange(gesture.extending, clicked);
-  holdSelection(tracker.docId, range);
+  holdSelection(tracker.docId, range, gesture.read);
   showRange(tracker.container, range);
   gesture.settled = true;
 }
 
 /** The button came up: settle what is held, and draw back any part the DOM dropped. */
-function settle(tracker: Tracker, gesture: Gesture): void {
+export function settle(tracker: Tracker, gesture: Gesture): void {
   if (gesture.onPages) settleOnPages(tracker, gesture);
   else settleElsewhere(tracker);
 }
@@ -129,21 +160,21 @@ function settleElsewhere(tracker: Tracker): void {
     selection !== null &&
     !selection.isCollapsed &&
     domRangeOf(selection, tracker.container) === null;
-  if (elsewhere) holdSelection(tracker.docId, null);
+  if (elsewhere) releaseSelection(tracker.docId);
 }
 
 function settleOnPages(tracker: Tracker, gesture: Gesture): void {
   if (gesture.settled === true) return;
   const onScreen = domRangeOf(globalThis.getSelection(), tracker.container);
   if (onScreen === null) {
-    holdSelection(tracker.docId, null);
+    releaseSelection(tracker.docId);
     return;
   }
   const spanned = gesture.anchor === null ? onScreen : rangeFromDrag(gesture.anchor, onScreen);
   // A drag kept to one block of a caption stays kept to it when it is read from the file.
   const only = dragSide();
   const range = only === null ? spanned : { ...spanned, only };
-  holdSelection(tracker.docId, range);
+  holdSelection(tracker.docId, range, readAtBothEnds(tracker, onScreen, gesture.read));
   if (!coversRange(onScreen, range)) showRange(tracker.container, range);
 }
 
@@ -163,10 +194,10 @@ function redrawIfBorrowed(tracker: Tracker): void {
   if (empty && isRangeOnScreen(tracker.container, held)) showRange(tracker.container, held);
 }
 
-function onSelectionChange(tracker: Tracker): void {
+export function onSelectionChange(tracker: Tracker): void {
   if (keepLiveSelectionInDocument(tracker.container) === 'whole') {
     resetBlockDrag();
-    holdSelection(tracker.docId, wholeDocument(tracker.pageCount));
+    holdSelection(tracker.docId, wholeDocument(tracker.pageCount), pagesLoaded(tracker.docId));
     return;
   }
   if (tracker.gesture?.onPages === true) {
@@ -174,7 +205,9 @@ function onSelectionChange(tracker: Tracker): void {
     return;
   }
   if (performance.now() < tracker.keyUntil) {
-    holdSelection(tracker.docId, domRangeOf(globalThis.getSelection(), tracker.container));
+    const range = domRangeOf(globalThis.getSelection(), tracker.container);
+    const read = range && readAtBothEnds(tracker, range, textShown(tracker.docId, range.end.page));
+    holdSelection(tracker.docId, range, read);
     return;
   }
   redrawIfBorrowed(tracker);

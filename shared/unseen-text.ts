@@ -1,9 +1,9 @@
 /**
  * Lining a piece of text up with the glyphs nobody can see (red team round 3,
  * R3-H2). Which glyphs those are is decided once, in main, by the rule Remove
- * hidden information uses (core/ops/scrub-text-unseen.ts); exports and Copy
- * leave out a piece of text when most of it lies on them, so text that merely
- * touches an unseen glyph stays. Pure arithmetic, used by every zone.
+ * hidden information uses (core/ops/scrub-text-unseen.ts). Copy and exports
+ * use placed glyphs when they can tie them to the text, and span geometry
+ * when uncertain. Pure arithmetic, used by every zone.
  */
 
 import type { PdfRect } from './types';
@@ -27,16 +27,29 @@ export interface TextSpan {
   width: number;
   size: number;
   characters: number;
+  /** The baseline advance and the rise of one em, including any reflection or shear. */
+  axes?: { dx: number; dy: number; upX: number; upY: number };
 }
 
 /** Where the middle of each letter of a span sits, a third of the size above the baseline. */
 function samplePoints(span: TextSpan): { x: number; y: number }[] {
   const count = Math.max(1, Math.min(span.characters, 64));
-  const y = span.y + span.size / 3;
+  const { dx, dy, upX, upY } = axesOf(span);
   return Array.from({ length: count }, (_value, index) => ({
-    x: span.x + (span.width * (index + 0.5)) / count,
-    y,
+    x: span.x + (dx * (index + 0.5)) / count + upX / 3,
+    y: span.y + (dy * (index + 0.5)) / count + upY / 3,
   }));
+}
+
+function axesOf(span: TextSpan) {
+  return span.axes ?? { dx: span.width, dy: 0, upX: 0, upY: span.size };
+}
+
+function extent(start: number, advance: number, rise: number) {
+  return [
+    start + Math.min(0, advance) + Math.min(-0.3 * rise, rise),
+    start + Math.max(0, advance) + Math.max(-0.3 * rise, rise),
+  ] as const;
 }
 
 function inside(point: { x: number; y: number }, box: PdfRect): boolean {
@@ -66,12 +79,12 @@ export function spanIsUnseen(span: TextSpan, unseen: readonly PdfRect[]): boolea
 export function spanOverlaps(span: TextSpan, boxes: readonly PdfRect[]): boolean {
   if (boxes.length === 0 || span.characters === 0) return false;
   // From below the baseline (descenders) to the top of the tallest letters.
-  const bottom = span.y - span.size * 0.3;
-  const top = span.y + span.size;
-  const right = span.x + span.width;
+  const { dx, dy, upX, upY } = axesOf(span);
+  const [left, right] = extent(span.x, dx, upX);
+  const [bottom, top] = extent(span.y, dy, upY);
+  if (![left, right, bottom, top].every(Number.isFinite)) return true;
   return boxes.some(
-    (box) =>
-      box.x < right && box.x + box.width > span.x && box.y < top && box.y + box.height > bottom
+    (box) => box.x < right && box.x + box.width > left && box.y < top && box.y + box.height > bottom
   );
 }
 
@@ -88,7 +101,26 @@ export function itemSpan(item: {
   width: number;
   height: number;
 }): TextSpan {
-  const [, , c = 0, d = 1, x = 0, y = 0] = item.transform;
+  const [a = 1, b = 0, c = 0, d = 1, x = 0, y = 0] = item.transform;
   const size = item.height > 0 ? item.height : Math.hypot(c, d);
-  return { x, y, width: item.width, size, characters: item.str.length };
+  const along = item.width / (Math.hypot(a, b) || 1);
+  const up = size / (Math.hypot(c, d) || 1);
+  const axes = { dx: a * along, dy: b * along, upX: c * up, upY: d * up };
+  return { x, y, width: item.width, size, characters: item.str.length, axes };
+}
+
+/**
+ * Text under a pending redaction mark is neither sent nor shown again, so this errs
+ * toward withholding: a piece of text that so much as touches a mark is held back
+ * whole (a piece is usually a whole line, and the marked number sits inside it), and
+ * so is turned text on a page with marks, whose box the straight-line test above
+ * cannot place. `marks` are those on the item's own page.
+ */
+export function isUnderMark(
+  item: Parameters<typeof itemSpan>[0],
+  marks: readonly PdfRect[]
+): boolean {
+  if (marks.length === 0) return false;
+  const [along = 1, skew = 0] = item.transform;
+  return along < 0 || Math.abs(skew) > 1e-3 || spanOverlaps(itemSpan(item), marks);
 }

@@ -47,6 +47,7 @@ function session(id: string): DocumentSession {
     bytes: new Uint8Array([1]),
     pageCount: 1,
     dirty: false,
+    revision: 0,
   };
 }
 

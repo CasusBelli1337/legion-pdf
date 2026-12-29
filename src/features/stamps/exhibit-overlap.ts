@@ -6,8 +6,10 @@
  */
 
 import type { DocumentSession, ExhibitPosition } from '@shared/types';
+import { isUnderMark } from '@shared/unseen-text';
 import { acquireDocument, releaseDocument } from '@renderer/components/viewer';
 import { CANCELLED, askInStrip } from '@renderer/features/organize/document-prompt';
+import { marksOf, useRedactionStore } from '@renderer/features/redact/redaction-store';
 import type { ExhibitForm } from './exhibit-form';
 
 export interface Area {
@@ -82,10 +84,18 @@ function crosses(a: Area, b: Area): boolean {
   );
 }
 
-/** The words already in `area`, in the page's own order. */
-export function wordsIn(area: Area, runs: readonly TextRun[], viewport: Six): string {
+/** The runs already in `area`, in the page's own order. */
+export function runsIn(area: Area, runs: readonly TextRun[], viewport: Six): TextRun[] {
+  return runs.filter((run) => run.str.trim() !== '' && crosses(runArea(run, viewport), area));
+}
+
+/** What the notice may quote of them: nothing that stands under a redaction mark not yet applied. */
+function quoted(docId: string, page: number, runs: readonly TextRun[]): string {
+  const marks = marksOf(useRedactionStore.getState(), docId)
+    .filter((mark) => mark.page === page)
+    .map(({ rect }) => rect);
   return runs
-    .filter((run) => run.str.trim() !== '' && crosses(runArea(run, viewport), area))
+    .filter((run) => !isUnderMark(run, marks))
     .map((run) => run.str.trim())
     .join(' ');
 }
@@ -93,6 +103,9 @@ export function wordsIn(area: Area, runs: readonly TextRun[], viewport: Six): st
 const LONGEST = 40;
 
 export function overlapMessage(page: number, words: string): string {
+  if (words === '') {
+    return `Page ${page} already has text where this stamp goes, so the two would print over each other.`;
+  }
   const shown = words.length > LONGEST ? `${words.slice(0, LONGEST).trimEnd()}…` : words;
   return `Page ${page} already has “${shown}” where this stamp goes, so the two would print over each other.`;
 }
@@ -111,7 +124,7 @@ async function firstOverlap(
   { bytes }: Pick<DocumentSession, 'bytes'>,
   form: ExhibitForm,
   pages: readonly number[]
-): Promise<{ page: number; words: string } | null> {
+): Promise<{ page: number; runs: TextRun[] } | null> {
   const size = labelSize(form);
   const document = await acquireDocument(bytes);
   try {
@@ -121,8 +134,8 @@ async function firstOverlap(
       const { items } = await proxy.getTextContent();
       const runs = items.filter((item) => 'str' in item);
       const area = stampArea(form.position, viewport, size, form.margin);
-      const words = wordsIn(area, runs, viewport.transform);
-      if (words !== '') return { page, words };
+      const inTheWay = runsIn(area, runs, viewport.transform);
+      if (inTheWay.length > 0) return { page, runs: inTheWay };
     }
     return null;
   } finally {
@@ -143,7 +156,7 @@ export async function clearedToStamp(
   if (found === null) return true;
   const choice = await askInStrip({
     docId: session.id,
-    message: overlapMessage(found.page, found.words),
+    message: overlapMessage(found.page, quoted(session.id, found.page, found.runs)),
     details: ['To keep both readable, cancel and choose another position or page.'],
     choices: [
       { id: CANCELLED, label: 'Cancel', variant: 'primary' },

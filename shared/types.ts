@@ -62,6 +62,11 @@ export interface DocumentSession {
   bytes: Uint8Array;
   /** Which version the empty `bytes` stand for, and its real size (`#seam:document-parts`). */
   inParts?: { version: number; byteLength: number };
+  /**
+   * Counts every change to this document, Undo and Redo included. A redaction
+   * names the one its marks were drawn on (`RedactRequest.revision`).
+   */
+  revision?: number;
   pageCount: number;
   dirty: boolean;
   /**

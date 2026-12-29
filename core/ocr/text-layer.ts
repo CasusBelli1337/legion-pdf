@@ -7,6 +7,7 @@
  * Pure pdf-lib, no Electron, no DOM — the whole file is unit-testable.
  */
 
+import { shownFrame } from '@core/page-frame';
 import {
   PDFContentStream,
   PDFRawStream,
@@ -25,6 +26,7 @@ import {
 import type { PDFDocument, PDFFont, PDFName, PDFOperator, PDFPage } from 'pdf-lib';
 import type { OcrRunDetail, OpResult, PageSize } from '@shared/types';
 import { savePdf } from '../ops/pdf-io';
+import { privatizePageContents } from '../stamps/page-contents';
 import { loadInPlace } from '../streams/load-in-place';
 import { Turn } from '../streams/turn';
 import { characterCount } from './hocr-parser';
@@ -109,8 +111,7 @@ function pageOperators(
   font: PDFFont,
   charset: ReadonlySet<number>
 ): PDFOperator[] {
-  const crop = page.getCropBox();
-  const rotation = page.getRotation().angle;
+  const { crop, rotation } = shownFrame(page);
   const display = displaySize(rotation, crop);
   assertRasterMatchesPage(display, recognized);
   const { scaleX, scaleY } = rasterScale(display, recognized.widthPx, recognized.heightPx);
@@ -138,6 +139,7 @@ function pageOperators(
 function addPackedContent(document: PDFDocument, page: PDFPage, operators: PDFOperator[]): void {
   const stream = PDFContentStream.of(document.context.obj({}), operators);
   const packed = PDFRawStream.of(stream.dict, stream.getContents());
+  privatizePageContents(page);
   page.node.addContentStream(document.context.register(packed));
 }
 

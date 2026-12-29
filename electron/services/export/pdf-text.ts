@@ -13,8 +13,9 @@
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, sep } from 'node:path';
-import { itemSpan, spanIsUnseen, spanTouches } from '@shared/unseen-text';
+import { itemSpan, spanTouches } from '@shared/unseen-text';
 import type { PdfRect } from '@shared/types';
+import { exportTextFilter } from '@core/export/export-glyphs';
 import type { TextSource } from './exporter';
 import { readUnseen } from './unseen-pages';
 import { countOf } from '@shared/plural';
@@ -82,37 +83,25 @@ function placedItem(item: PdfJsTextItem) {
   };
 }
 
-/** A non-blank item lying partly on glyphs the rule could not judge. */
-function doubtfulItem(item: PdfJsTextItem, doubtful: readonly PdfRect[]): boolean {
-  return (item.str ?? '').trim().length > 0 && spanTouches(itemSpan(placedItem(item)), doubtful);
-}
-
-function unseenItem(item: PdfJsTextItem, unseen: readonly PdfRect[]): boolean {
-  const str = item.str ?? '';
-  if (str.trim().length === 0) return false;
-  const placed = {
-    str,
-    transform: item.transform ?? [],
-    width: item.width ?? 0,
-    height: item.height ?? 0,
-  };
-  return spanIsUnseen(itemSpan(placed), unseen);
-}
-
 /**
- * The page's text without what nobody can see (R3-H2). A left-out item keeps
- * its line ending, so the lines around it do not run together.
+ * A left-out item keeps its line ending, so the lines around it do not run together.
  */
 function seenItems(
   items: readonly PdfJsTextItem[],
   unseen: readonly PdfRect[],
   doubtful: readonly PdfRect[]
 ) {
-  const kept = items.map((item) =>
-    unseenItem(item, unseen) ? { str: '', hasEOL: item.hasEOL === true } : item
-  );
-  const leftOut = kept.filter((item, index) => item !== items[index]).length;
-  const inDoubt = kept.filter((item) => doubtfulItem(item, doubtful)).length;
+  let leftOut = 0;
+  let inDoubt = 0;
+  const filter = exportTextFilter(unseen);
+  const kept = items.map((item) => {
+    const placed = placedItem(item);
+    const span = itemSpan(placed);
+    const read = filter(placed.str, span);
+    leftOut += read.leftOut;
+    if (read.text.trim() !== '' && spanTouches(span, doubtful)) inDoubt += 1;
+    return read.leftOut > 0 ? { ...item, str: read.text } : item;
+  });
   return { kept, leftOut, inDoubt };
 }
 

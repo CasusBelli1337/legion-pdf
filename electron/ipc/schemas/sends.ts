@@ -33,11 +33,20 @@ const MAX_OPEN_DOCUMENTS = 10_000;
 /** Why a page could not be drawn or read. Generous: refusing the answer would leave main waiting on it. */
 const failure = z.string().max(100_000);
 
+const rasterFrame = z.strictObject({
+  ref: z.strictObject({ num: count, gen: count }).nullable(),
+  view: z.array(coordinate).length(4),
+  rotate: coordinate,
+  userUnit: coordinate,
+  viewport: z.strictObject({ width: coordinate, height: coordinate }),
+});
+
 const rasterResponse = z.strictObject({
   requestId: mintedId,
   png: bytes(MAX_PICTURE_BYTES).nullable(),
   widthPx: count,
   heightPx: count,
+  frame: rasterFrame.optional(),
   error: failure.optional(),
 });
 

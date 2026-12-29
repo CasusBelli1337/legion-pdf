@@ -47,6 +47,7 @@ import {
 } from '@core/stamps';
 import type { IpcContext } from './context';
 import { handle } from './guard';
+import { ADDS_ONLY, type Touched } from '../services/page-ledger';
 import { SignatureLibrary } from './stamp-signatures';
 
 /** Where the attorney's scanned signatures live. */
@@ -74,15 +75,19 @@ function reporter(context: IpcContext, docId: string, phase: string): ProgressRe
  * Swaps the store's bytes for the op's output; the store marks it dirty. An op
  * that passes a `tag` gets it back from the undo/redo that steps over this
  * change, which is how the exhibit panel walks its label back with the bytes.
+ *
+ * Everything in this file only adds to a page, so redaction marks on it stay –
+ * all but a whiteout, which can delete text and says so.
  */
 async function keep<T>(
   context: IpcContext,
   docId: string,
   result: OpResult<T>,
   tag?: string,
-  pageMap?: PageMap
+  pageMap?: PageMap,
+  touched: Touched = ADDS_ONLY
 ): Promise<OpResult<T>> {
-  await context.store.setBytes(docId, result.bytes, tag, undefined, pageMap);
+  await context.store.setBytes(docId, result.bytes, tag, undefined, pageMap, touched);
   return result;
 }
 
@@ -179,7 +184,14 @@ function registerTextHandlers(context: IpcContext): void {
   handle(
     IPC.stamp.whiteout,
     async (_event, docId: string, options: WhiteoutOptions): Promise<OpResult<WhiteoutDetail>> =>
-      keep(context, docId, await applyWhiteout(context.store.bytes(docId), options))
+      keep(
+        context,
+        docId,
+        await applyWhiteout(context.store.bytes(docId), options),
+        undefined,
+        undefined,
+        [options.page]
+      )
   );
 }
 

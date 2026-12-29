@@ -12,10 +12,12 @@
  * result reads upright on a sideways page.
  */
 
+import { shownFrame } from '../page-frame';
 import { degrees, StandardFonts } from 'pdf-lib';
 import type { BlendMode, PDFDocument, PDFFont, PDFImage, PDFPage, RGB } from 'pdf-lib';
 import type { PdfPoint } from '@shared/types';
 import { frameOf, toUserSpace, uprightDegrees, type BoxSize, type PageFrame } from './geometry';
+import { privatizePageContents } from './page-contents';
 
 /** Stamps use Helvetica-Bold: it survives photocopying, which Bates numbers must. */
 export const STAMP_FONT = StandardFonts.HelveticaBold;
@@ -157,10 +159,11 @@ export function drawText(page: PDFPage, frame: PageFrame, ink: TextInk): void {
   const spin = ink.spin ?? 0;
   const lift = ink.baseline ?? baselineOffset(ink.font, ink.size);
   const origin = toUserSpace(frame, above(ink.at, spin, lift));
+  privatizePageContents(page);
   page.drawText(ink.text, {
     x: origin.x,
     y: origin.y,
-    size: ink.size,
+    size: ink.size / frame.userUnit,
     font: ink.font,
     color: ink.color,
     rotate: degrees(uprightDegrees(frame) + spin),
@@ -188,13 +191,14 @@ export interface RectInk {
 /** Draws a rectangle upright on the displayed page (backing boxes, borders). */
 export function drawRect(page: PDFPage, frame: PageFrame, ink: RectInk): void {
   const origin = toUserSpace(frame, ink.at);
+  privatizePageContents(page);
   page.drawRectangle({
     x: origin.x,
     y: origin.y,
-    width: ink.size.width,
-    height: ink.size.height,
+    width: ink.size.width / frame.userUnit,
+    height: ink.size.height / frame.userUnit,
     rotate: degrees(uprightDegrees(frame) + (ink.spin ?? 0)),
-    borderWidth: ink.borderWidth ?? 0,
+    borderWidth: (ink.borderWidth ?? 0) / frame.userUnit,
     ...(ink.fill === undefined ? {} : { color: ink.fill }),
     ...(ink.border === undefined ? {} : { borderColor: ink.border }),
     ...(ink.opacity === undefined ? {} : { opacity: ink.opacity }),
@@ -213,21 +217,25 @@ export interface ImageInk {
 /** Draws an embedded image upright on the displayed page (signatures). */
 export function drawImage(page: PDFPage, frame: PageFrame, ink: ImageInk): void {
   const origin = toUserSpace(frame, ink.at);
+  privatizePageContents(page);
   page.drawImage(ink.image, {
     x: origin.x,
     y: origin.y,
-    width: ink.size.width,
-    height: ink.size.height,
+    width: ink.size.width / frame.userUnit,
+    height: ink.size.height / frame.userUnit,
     rotate: degrees(uprightDegrees(frame)),
     ...(ink.opacity === undefined ? {} : { opacity: ink.opacity }),
   });
 }
 
-/** The frame of a page — media box, its origin, and its quarter turn. */
+/** The preview measures ink and margins in physical points, anchors in user space. */
 export function pageFrame(page: PDFPage): PageFrame {
-  const box = page.getMediaBox();
-  return frameOf({ width: box.width, height: box.height }, page.getRotation().angle, {
-    x: box.x,
-    y: box.y,
-  });
+  const { crop, rotation, userUnit } = shownFrame(page);
+  const { x, y, width, height } = crop;
+  return frameOf(
+    { width: width * userUnit, height: height * userUnit },
+    rotation,
+    { x, y },
+    userUnit
+  );
 }

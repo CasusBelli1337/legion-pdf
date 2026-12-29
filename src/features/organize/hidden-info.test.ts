@@ -13,6 +13,8 @@ import type {
   ScrubDetail,
 } from '@shared/types';
 import { useAppStore } from '@renderer/app/store';
+import { isStillNow } from '@renderer/features/page-moves/pages-now';
+import { applyPageMove } from '@renderer/features/page-moves/subscribe';
 import { answerPrompt, toggleLine, useDocumentPromptStore } from './document-prompt';
 import { removeHiddenInformationFrom } from './hidden-info';
 
@@ -278,6 +280,22 @@ describe('Remove hidden information', () => {
     ]);
     // Unticked until the attorney says so.
     expect(useDocumentPromptStore.getState().ticked).not.toContain('passages:piled-letters');
+    answerPrompt('cancel');
+    await flow;
+  });
+
+  // The look takes minutes on a long document, and Undo is not stopped by it.
+  it('will not mark a spot when the pages moved while the look was under way', async () => {
+    const passage = { page: 3, box: { x: 72, y: 600, width: 200, height: 14 }, reason: 'x' };
+    ops.inspectHidden.mockImplementation(async () => {
+      applyPageMove('doc-1', { map: [2, 1, 3] });
+      return { ...SUMMARY, passages: [{ ...passage, kind: 'piled-letters' }] };
+    });
+    const flow = removeHiddenInformationFrom('doc-1', async () => undefined);
+    await checklistIsUp();
+    const readOn = useDocumentPromptStore.getState().prompt?.spotsReadOn;
+    if (readOn === undefined) throw new Error('The spots do not say which version they are on.');
+    expect(isStillNow(readOn)).toBe(false);
     answerPrompt('cancel');
     await flow;
   });

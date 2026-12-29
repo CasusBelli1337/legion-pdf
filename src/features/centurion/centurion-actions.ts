@@ -9,8 +9,8 @@ import { validateToolCall } from '@shared/centurion-tools';
 import { STOPPED_NOTHING_CHANGED } from '@shared/progress';
 import { useAppStore } from '@renderer/app/store';
 import { extractDocumentText, type TextFilters } from '@renderer/lib/extract-text';
-import { useRedactionStore } from '@renderer/features/redact/redaction-store';
-import type { PdfRect } from '@shared/types';
+import { marksOf, useRedactionStore } from '@renderer/features/redact/redaction-store';
+import type { PdfRect, RedactionBox } from '@shared/types';
 import type { ViewerApi } from '@renderer/components/viewer';
 import { buildAskPayload, selectedPages } from './ask-payload';
 import type { ContextSelection } from './ask-payload';
@@ -39,9 +39,11 @@ function byPage(entries: readonly { page: number; rect: PdfRect }[]): Map<number
  * the hidden text unlabelled, never the marked text sent.
  */
 async function filtersFor(docId: string): Promise<TextFilters> {
-  const state = useRedactionStore.getState();
-  const marks = state.docId === docId ? state.marks : [];
+  // Wherever they are held (the attorney may go to another tab), with any made during the wait.
+  const held = (): readonly RedactionBox[] => marksOf(useRedactionStore.getState(), docId);
+  const before = held();
   const unseen = await window.librarius.ops.unseenText(docId).catch(() => []);
+  const marks = [...before, ...held()];
   return {
     withheld: byPage(marks),
     unseen: new Map(unseen.map((page) => [page.page, page.boxes])),

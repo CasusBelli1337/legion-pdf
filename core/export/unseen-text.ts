@@ -5,14 +5,15 @@
  * piece of text, seen or not: a switched-off layer, invisible text, white on
  * white, text under a picture. Which glyphs nobody sees is decided once, by the
  * same rule Remove hidden information uses (core/ops/scrub-text-unseen.ts);
- * shared/unseen-text.ts lines text up with them. A scan's text-recognition
+ * export-glyphs.ts lines text up with them. A scan's text-recognition
  * layer is never unseen: exporting it is the point.
  */
 
 import type { LayoutTextRun, PageLayout, PdfRect } from '@shared/types';
-import { spanIsUnseen, spanTouches, type TextSpan } from '@shared/unseen-text';
+import { spanTouches, type TextSpan } from '@shared/unseen-text';
 import { pagesPhrase } from '@shared/page-phrase';
 import { countOf } from '@shared/plural';
+import { exportTextFilter, type ExportText } from './export-glyphs';
 
 /** A layout run as a span; layouts are measured from the page's visible corner. */
 function runSpan(run: LayoutTextRun, origin: { x: number; y: number }): TextSpan {
@@ -26,7 +27,7 @@ function runSpan(run: LayoutTextRun, origin: { x: number; y: number }): TextSpan
 }
 
 /**
- * The layout without its unseen runs, how many were left out, and how many it
+ * The layout without its unseen text, how many passages were left out, and how many runs it
  * kept that lie on glyphs the rule could not judge (`doubtful`, R4-H3).
  */
 export function withoutUnseenRuns(
@@ -35,14 +36,29 @@ export function withoutUnseenRuns(
   origin: { x: number; y: number },
   doubtful: readonly PdfRect[] = []
 ): { layout: PageLayout; leftOut: number; inDoubt: number } {
-  const blank = (run: LayoutTextRun): boolean => run.text.trim().length === 0;
-  const runs = layout.runs.filter(
-    (run) => blank(run) || !spanIsUnseen(runSpan(run, origin), unseen)
-  );
-  const inDoubt = runs.filter(
-    (run) => !blank(run) && spanTouches(runSpan(run, origin), doubtful)
-  ).length;
-  return { layout: { ...layout, runs }, leftOut: layout.runs.length - runs.length, inDoubt };
+  const filter = exportTextFilter(unseen);
+  let leftOut = 0;
+  let inDoubt = 0;
+  const runs: LayoutTextRun[] = [];
+  for (const run of layout.runs) {
+    const span = runSpan(run, origin);
+    const kept = filter(run.text, span);
+    leftOut += kept.leftOut;
+    if (kept.leftOut > 0 && kept.text.trim() === '') continue;
+    if (kept.text.trim() !== '' && spanTouches(span, doubtful)) inDoubt += 1;
+    runs.push(kept.leftOut === 0 ? run : survivingRun(run, kept));
+  }
+  return { layout: { ...layout, runs }, leftOut, inDoubt };
+}
+
+function survivingRun(run: LayoutTextRun, { text, style }: ExportText): LayoutTextRun {
+  if (style === undefined) return { ...run, text };
+  return {
+    ...run,
+    text,
+    colorHex: style.colorHex,
+    hidden: style.renderMode === 3 || style.renderMode === 7,
+  };
 }
 
 /** The receipt's sentence: "Left out 3 passages nobody can see on pages 2 and 5." */

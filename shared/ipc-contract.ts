@@ -77,7 +77,7 @@ import type {
   PageNumberDetail,
   PageNumberOptions,
   RecentFile,
-  RedactApplyOptions,
+  RedactRequest,
   RedactReportRequest,
   RedactVerifyResult,
   RemoveCommentOptions,
@@ -247,7 +247,7 @@ export interface IpcInvokeContract extends IpcOcrContract {
 
   /** Destruction. The result carries the verification receipt in `detail`. */
   'redact:apply': {
-    request: [docId: string, options: RedactApplyOptions];
+    request: [docId: string, options: RedactRequest];
     response: OpResult<RedactVerifyResult>;
   };
   'redact:verify': {

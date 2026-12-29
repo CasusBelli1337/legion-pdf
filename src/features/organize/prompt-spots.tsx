@@ -93,7 +93,7 @@ export function PromptSpots({ docId, groups }: { docId: string; groups: readonly
     api?.goToPage(spot.page, spot.box);
   };
   const redact = (spot: PromptSpot): void => {
-    markForRedaction(docId, spot);
+    markForRedaction(docId, spot, useDocumentPromptStore.getState().prompt?.spotsReadOn);
     show(spot);
   };
 

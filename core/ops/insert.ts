@@ -5,7 +5,8 @@
  * rotated (landscape) neighbour implies.
  */
 
-import type { InsertBlankOptions, InsertFromDetail, OpResult, PageSize } from '@shared/types';
+import { visibleSize, shownFrame, pinFrame, uprightSheet } from '@core/page-frame';
+import type { InsertBlankOptions, InsertFromDetail, OpResult } from '@shared/types';
 import { copyPagesAndForm } from './form-carry';
 import { normalizePages } from './page-selection';
 import {
@@ -36,23 +37,6 @@ function assertInsertPosition(atPage: number, pageCount: number): number {
   return atPage - 1;
 }
 
-function neighbourSize(sizes: readonly PageSize[], index: number): PageSize {
-  const neighbour = sizes[index] ?? sizes[sizes.length - 1];
-  if (neighbour === undefined) throw new Error('The document has no page to match the size of.');
-  return neighbour;
-}
-
-/** MediaBox is stored unrotated; a 90°/270° page LOOKS like its size swapped. */
-function visualSizes(pageCount: number, read: (index: number) => PageSize & { angle: number }) {
-  const sizes: PageSize[] = [];
-  for (let index = 0; index < pageCount; index += 1) {
-    const { width, height, angle } = read(index);
-    const quarterTurned = Math.abs(Math.round(angle / 90)) % 2 === 1;
-    sizes.push(quarterTurned ? { width: height, height: width } : { width, height });
-  }
-  return sizes;
-}
-
 export async function insertBlankPages(
   bytes: Uint8Array,
   options: InsertBlankOptions
@@ -66,14 +50,10 @@ export async function insertBlankPages(
     );
   }
 
-  const sizes = visualSizes(pagesIn, (position) => {
-    const page = document.getPage(position);
-    return { ...page.getSize(), angle: page.getRotation().angle };
-  });
-  const size = options.size ?? neighbourSize(sizes, index);
+  const size = options.size ?? visibleSize(document.getPage(Math.min(index, pagesIn - 1)));
 
   for (let added = 0; added < options.count; added += 1) {
-    document.insertPage(index + added, [size.width, size.height]);
+    uprightSheet(document.insertPage(index + added, [size.width, size.height]), size);
   }
   return finish(document, pagesIn, pagesIn + options.count, undefined, 'document with blank pages');
 }
@@ -117,6 +97,7 @@ export async function insertPagesFrom(
       ? source.getPageIndices().map((zeroBased) => zeroBased + 1)
       : normalizePages(settings.sourcePages, sourceCount, 'pages to insert');
 
+  const frames = wanted.map((page) => shownFrame(source.getPage(page - 1)));
   // A link on an inserted page must not bring the rest of that file with it.
   tagSourcePages(source);
   // The inserted file is the second form in this one, as in a two-file combine.
@@ -127,6 +108,9 @@ export async function insertPagesFrom(
     2
   );
   copied.forEach((page, offset) => {
+    const frame = frames[offset];
+    if (!frame) throw new Error('An inserted page has no visible area.');
+    pinFrame(page, frame);
     document.insertPage(index + offset, page);
     onProgress?.(offset + 1, copied.length);
   });

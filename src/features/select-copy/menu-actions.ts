@@ -19,6 +19,11 @@
  * touches no bytes until the attorney destroys them.
  */
 
+import {
+  FOUND_BEFORE_CHANGE,
+  whyNotMarked,
+  type PagesRead,
+} from '@renderer/features/page-moves/pages-now';
 import { countOf } from '@shared/plural';
 import { useAppStore } from '../../app/store';
 import { releaseSelection } from '../../components/viewer/selection-model';
@@ -28,13 +33,15 @@ import { runDocumentOp } from '../stamps/use-stamp-runner';
 import { useRedactionStore } from '../redact/redaction-store';
 import { startDraft } from '../comments/comments-store';
 import type { CommentDraft } from '../comments/comments-store';
+import { refuseUnchecked } from './copy-check';
 import { MARKUP_PAGE_LIMIT } from './selection-payload';
 import type { SelectionPayload } from './selection-payload';
 
 export interface SelectionActionDeps {
   writeText(text: string): Promise<void>;
   highlight(docId: string, options: HighlightOptions): Promise<unknown>;
-  markRedactions(docId: string, matches: readonly TextMatch[]): void;
+  /** False when the pages changed since the selection was read: nothing was marked. */
+  markRedactions(docId: string, matches: readonly TextMatch[], readOn: PagesRead): boolean;
   /** Opens the new-comment editor tied to the selected words. */
   startComment(draft: CommentDraft): void;
   /** Runs an edit and settles it: new bytes on screen, receipt, dirty, undo. */
@@ -60,6 +67,7 @@ export async function copySelection(
   payload: SelectionPayload,
   deps: SelectionActionDeps
 ): Promise<void> {
+  refuseUnchecked(payload.uncheckedPages);
   await deps.writeText(payload.text);
 }
 
@@ -67,6 +75,7 @@ export async function copySelectionWithCite(
   payload: SelectionPayload,
   deps: SelectionActionDeps
 ): Promise<void> {
+  refuseUnchecked(payload.uncheckedPages);
   await deps.writeText(textWithCite(payload));
 }
 
@@ -172,7 +181,12 @@ export function redactSelection(payload: SelectionPayload, deps: SelectionAction
     nextMatchIndex += 1;
     return { page: page.page, text: page.text, index: nextMatchIndex, quads: page.quads };
   });
-  deps.markRedactions(payload.docId, matches);
+  const pages = matches.map(({ page }) => page);
+  const reason = whyNotMarked(payload.docId, Math.min(...pages), Math.max(...pages));
+  if (reason !== null) throw new Error(reason);
+  const { readOn } = payload;
+  if (readOn === null || !deps.markRedactions(payload.docId, matches, readOn))
+    throw new Error(FOUND_BEFORE_CHANGE);
   return matches.reduce((total, match) => total + match.quads.length, 0);
 }
 
@@ -181,10 +195,10 @@ export function liveActionDeps(): SelectionActionDeps {
   return {
     writeText: (text) => navigator.clipboard.writeText(text),
     highlight: (docId, options) => window.librarius.stamp.highlight(docId, options),
-    markRedactions: (docId, matches) => {
+    markRedactions: (docId, matches, readOn) => {
       const store = useRedactionStore.getState();
       store.forDocument(docId);
-      useRedactionStore.getState().markMatches(matches);
+      return useRedactionStore.getState().markMatches(matches, readOn);
     },
     startComment: (draft) => {
       // The blue selection would sit on top of the words the comment marks.

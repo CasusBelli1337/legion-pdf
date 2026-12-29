@@ -8,6 +8,7 @@
  * same code either way.
  */
 
+import { rasterFrame } from '@shared/raster-frame';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -77,7 +78,13 @@ async function pictureOf(
     annotationMode: annotations === 'none' ? AnnotationMode.DISABLE : AnnotationMode.ENABLE,
     ...(layers === 'print' ? { optionalContentConfigPromise: printLayersOf(document) } : {}),
   }).promise;
-  return { widthPx, heightPx, channels: 4, samples: samplesOf(canvas, context, widthPx, heightPx) };
+  return {
+    frame: rasterFrame(page, viewport),
+    widthPx,
+    heightPx,
+    channels: 4,
+    samples: samplesOf(canvas, context, widthPx, heightPx),
+  };
 }
 
 /** How many pictures every port made from here has drawn: what a test of "nothing was drawn" reads. */

@@ -51,18 +51,23 @@ function clamp(value: number, low: number, high: number): number {
 
 /** The icon rect, top-left at the click, kept wholly on the page. */
 export function iconRect(box: PageBox, at: PdfPoint): RectArray {
-  const left = clamp(at.x, box.x, box.x + box.width - NOTE_ICON_SIZE);
-  const top = clamp(at.y, box.y + NOTE_ICON_SIZE, box.y + box.height);
-  return [left, top - NOTE_ICON_SIZE, left + NOTE_ICON_SIZE, top];
+  const side = Math.min(NOTE_ICON_SIZE, box.width, box.height);
+  const left = clamp(at.x, box.x, box.x + box.width - side);
+  const top = clamp(at.y, box.y + side, box.y + box.height);
+  return [left, top - side, left + side, top];
 }
 
 /** The popup window beside the icon: to its right, or to its left near the edge. */
 export function popupRect(box: PageBox, icon: RectArray): RectArray {
   const [left, , right, top] = icon;
-  const fitsRight = right + POPUP_GAP + POPUP_WIDTH <= box.x + box.width;
-  const x = fitsRight ? right + POPUP_GAP : Math.max(box.x, left - POPUP_GAP - POPUP_WIDTH);
-  const y = clamp(top, box.y + POPUP_HEIGHT, box.y + box.height);
-  return [x, y - POPUP_HEIGHT, x + POPUP_WIDTH, y];
+  const width = Math.min(POPUP_WIDTH, box.width);
+  const height = Math.min(POPUP_HEIGHT, box.height);
+  const fitsRight = right + POPUP_GAP + width <= box.x + box.width;
+  const x = fitsRight
+    ? right + POPUP_GAP
+    : clamp(left - POPUP_GAP - width, box.x, box.x + box.width - width);
+  const y = clamp(top, box.y + height, box.y + box.height);
+  return [x, y - height, x + width, y];
 }
 
 /** The speech bubble: body with rounded corners, a tail at bottom-left. */

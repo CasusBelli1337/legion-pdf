@@ -12,10 +12,13 @@
  */
 
 import type { DocumentRange } from '../../lib/document-range';
+import { whyNotMarked, type PagesRead } from '../../features/page-moves/pages-now';
 
 interface Held {
   docId: string;
   range: DocumentRange;
+  /** What its pages showed when the selection was made; null while one was still the old page. */
+  read: PagesRead | null;
 }
 
 let held: Held | null = null;
@@ -27,8 +30,26 @@ export function documentSelection(docId: string | null): DocumentRange | null {
   return held !== null && held.docId === docId ? held.range : null;
 }
 
-export function holdSelection(docId: string, range: DocumentRange | null): void {
-  held = range === null ? null : { docId, range };
+export function holdSelection(
+  docId: string,
+  range: DocumentRange | null,
+  read: PagesRead | null
+): void {
+  if (range === null) {
+    held = null;
+    return;
+  }
+  const isWhole = whyNotMarked(docId, range.start.page, range.end.page) === null;
+  held = { docId, range, read: isWhole ? read : null };
+}
+
+/**
+ * The version the selection was made on (`#seam:page-moves`). Words selected on a
+ * page that had not been redrawn yet are positions in a text that is gone: they
+ * may be read again and copied, and never become a redaction mark.
+ */
+export function selectionReadOn(docId: string): PagesRead | null {
+  return held !== null && held.docId === docId ? held.read : null;
 }
 
 /** Forget the selection if it belongs to this document (it closed, or its text changed). */

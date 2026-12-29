@@ -12,7 +12,7 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { PdfRect } from '@shared/types';
 import { sentAs } from '@shared/centurion-reads';
-import { itemSpan, spanIsUnseen, spanOverlaps, type TextSpan } from '@shared/unseen-text';
+import { isUnderMark, itemSpan, spanIsUnseen } from '@shared/unseen-text';
 import { loadDocument } from './pdfjs';
 
 /**
@@ -99,35 +99,18 @@ function isTextItem(item: unknown): item is TextContentItem {
 
 type ItemKind = 'plain' | 'hidden' | 'withheld';
 
-function spanOf(item: TextContentItem): TextSpan | null {
-  if (item.str.trim().length === 0 || item.transform === undefined) return null;
-  const placed = {
-    str: item.str,
-    transform: item.transform,
-    width: item.width ?? 0,
-    height: item.height ?? 0,
-  };
-  return itemSpan(placed);
-}
-
-/**
- * Text under a pending redaction mark never leaves the computer, so this errs
- * toward withholding: a piece of text that so much as touches a mark is held
- * back whole (a piece is usually a whole line, and the marked number sits
- * inside it), and so is turned text on a page with marks, whose box this
- * straight-line test cannot place.
- */
-function isWithheld(item: TextContentItem, span: TextSpan, marks: readonly PdfRect[]): boolean {
-  if (marks.length === 0) return false;
-  const [, skew = 0] = item.transform ?? [];
-  return Math.abs(skew) > 1e-3 || spanOverlaps(span, marks);
+function placed(item: TextContentItem) {
+  const { str, transform, width = 0, height = 0 } = item;
+  return str.trim().length === 0 || transform === undefined
+    ? null
+    : { str, transform, width, height };
 }
 
 function kindOf(item: TextContentItem, page: number, filters: TextFilters): ItemKind {
-  const span = spanOf(item);
-  if (span === null) return 'plain';
-  if (isWithheld(item, span, filters.withheld?.get(page) ?? [])) return 'withheld';
-  return spanIsUnseen(span, filters.unseen?.get(page) ?? []) ? 'hidden' : 'plain';
+  const run = placed(item);
+  if (run === null) return 'plain';
+  if (isUnderMark(run, filters.withheld?.get(page) ?? [])) return 'withheld';
+  return spanIsUnseen(itemSpan(run), filters.unseen?.get(page) ?? []) ? 'hidden' : 'plain';
 }
 
 const READ_KIND = { plain: 'pageText', hidden: 'hiddenText', withheld: 'pendingMarks' } as const;

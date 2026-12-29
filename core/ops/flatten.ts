@@ -25,6 +25,7 @@ import {
 } from 'pdf-lib';
 import type { PDFDocument, PDFObject, PDFPage } from 'pdf-lib';
 import type { FlattenDetail, FlattenOptions, OpResult } from '@shared/types';
+import { privatizePageContents } from '../stamps/page-contents';
 import {
   appearanceMatrix,
   appearanceStreamRef,
@@ -59,6 +60,7 @@ function paintAppearance(
     streamRef === undefined ? undefined : document.context.lookupMaybe(streamRef, PDFStream);
   if (streamRef === undefined || stream === undefined) return false;
 
+  privatizePageContents(page);
   ensureFormXObject(stream);
   page.node.setXObject(PDFName.of(name), streamRef);
   const [a, b, c, d, e, f] = appearanceMatrix(annotation, stream);

@@ -114,11 +114,6 @@ export function useRedaction(): RedactionController {
   );
   useDeleteKey(store.marks, busy ? null : store.selectedId, removeBoxes);
 
-  const markAllMatches = useCallback((): void => {
-    store.markMatches(search.matches);
-    search.clear();
-  }, [search, store]);
-
   // Nothing is destroyed until the attorney has read what "cannot be undone"
   // means here and pressed the button that says it (confirm-apply.ts).
   const apply = useCallback((): void => {
@@ -141,7 +136,7 @@ export function useRedaction(): RedactionController {
     selectMark: store.selectMark,
     removeBoxes,
     clearMarks: store.clearMarks,
-    markAllMatches,
+    markAllMatches: search.markAll,
     apply,
   };
 }

@@ -21,12 +21,12 @@
  * this module when the document actually carries marks.
  */
 
-import type { RedactionBox } from '@shared/types';
 import { STOPPED_NOTHING_CHANGED } from '@shared/progress';
 import { useAppStore } from '@renderer/app/store';
 import { destroyFromGate } from './destroy-run';
 import { prepareDisclosure } from './disclosure-store';
 import type { Departure } from './exit-messages';
+import { markedVersionOf, type MarkedVersion } from './marked-version';
 import { askAtSave, closeRedactConfirm } from './redact-confirm-host';
 import { runRedactionGate } from './redact-consent';
 import {
@@ -68,8 +68,8 @@ async function saveRedactedCopy(redactedId: string, suggestedName: string): Prom
   }
 }
 
-async function destroyThenSaveCopy(docId: string, marks: readonly RedactionBox[]): Promise<void> {
-  const end = await destroyFromGate(docId, marks);
+async function destroyThenSaveCopy(docId: string, marked: MarkedVersion): Promise<void> {
+  const end = await destroyFromGate(docId, marked);
   if (end.kind === 'stopped') {
     useAppStore.getState().setNotice(STOPPED_NOTHING_CHANGED);
     return;
@@ -93,8 +93,8 @@ export async function redactionGateFor(
   docId: string,
   leaving: Departure | null = null
 ): Promise<boolean> {
-  const state = useRedactionStore.getState();
-  const marks = state.docId === docId ? state.marks : [];
+  const marked = markedVersionOf(docId);
+  const { marks } = marked;
   if (marks.length === 0) return true;
 
   void prepareDisclosure(docId, marks);
@@ -102,7 +102,7 @@ export async function redactionGateFor(
     return await runRedactionGate({
       marks,
       ask: (count, pages) => askAtSave(count, pages, leaving),
-      applyAndSaveCopy: () => destroyThenSaveCopy(docId, marks),
+      applyAndSaveCopy: () => destroyThenSaveCopy(docId, marked),
     });
   } finally {
     closeRedactConfirm();

@@ -10,6 +10,7 @@
 
 import { create } from 'zustand';
 import type { PdfRect } from '@shared/types';
+import type { PagesRead } from '@renderer/features/page-moves/pages-now';
 
 export interface PromptChoice {
   id: string;
@@ -61,6 +62,11 @@ export interface DocumentPrompt {
   footnotes?: string[];
   /** Passages to look at, each with a "Show me". */
   spots?: SpotGroup[];
+  /**
+   * `pagesNow` from BEFORE the look that found `spots` (`#seam:page-moves`). A long
+   * document takes minutes to look through, and the pages can move meanwhile.
+   */
+  spotsReadOn?: PagesRead;
 }
 
 /** The choice pressed, and the checklist ids ticked when it was. */
@@ -126,7 +132,15 @@ export function showInStrip(
   docId: string,
   message: string,
   details: string[],
-  { spots = [], conclusion }: { spots?: SpotGroup[]; conclusion?: string | undefined } = {}
+  {
+    spots = [],
+    conclusion,
+    spotsReadOn,
+  }: {
+    spots?: SpotGroup[];
+    conclusion?: string | undefined;
+    spotsReadOn?: PagesRead | undefined;
+  } = {}
 ): Promise<string> {
   return askInStrip({
     docId,
@@ -134,6 +148,7 @@ export function showInStrip(
     details,
     choices: [{ id: CANCELLED, label: 'Close', variant: 'quiet' }],
     ...(spots.length > 0 ? { spots } : {}),
+    ...(spotsReadOn === undefined ? {} : { spotsReadOn }),
     ...(conclusion === undefined ? {} : { conclusion }),
   });
 }

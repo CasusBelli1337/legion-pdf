@@ -35,3 +35,7 @@ export function groupMarks(boxes: readonly RedactionBox[]): RedactionBox[][] {
 export function countMarks(boxes: readonly RedactionBox[]): number {
   return groupMarks(boxes).length;
 }
+
+/** Said when the document changed between the question and the redaction. */
+export const CHANGED_SINCE_ASKED =
+  'The document changed after you were asked, so nothing was redacted. Check the marks and apply them again.';

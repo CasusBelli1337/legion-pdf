@@ -44,6 +44,8 @@ export interface PageInput {
   page: number;
   items: readonly TextItemLike[];
   size: PageSize;
+  /** True when it is not known which of the items nobody can see. */
+  unchecked?: boolean;
 }
 
 /** What only the whole document can tell you. Optional: one page still classifies. */

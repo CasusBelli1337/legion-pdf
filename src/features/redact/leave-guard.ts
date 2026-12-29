@@ -1,3 +1,4 @@
+// #seam:marks-ask-first
 /**
  * The one call every way out of the app other than Save makes before it lets
  * a document go: print, export, send for signature, copy pages out, split.

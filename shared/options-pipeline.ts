@@ -95,6 +95,18 @@ export interface RedactionBox {
   rect: PdfRect;
   /** Set when the box came from a search hit rather than a hand-drawn box. */
   sourceMatch?: TextMatch;
+  /** Every mark made in the window has one; main refuses a mark without. */
+  made?: MarkOrigin;
+}
+
+/**
+ * Where a mark was made: the document's `revision` at that moment, and the page
+ * it was on THEN. It is never rewritten, not even when the mark follows its page:
+ * main follows the page itself (`electron/services/page-ledger.ts`).
+ */
+export interface MarkOrigin {
+  revision: number;
+  page: number;
 }
 
 export interface RedactSearchRequest {
@@ -117,6 +129,15 @@ export interface RedactApplyOptions {
    * Omitted or false: they are removed, and the receipt counts them.
    */
   keepQuotingComments?: boolean;
+}
+
+/** What the window asks main for: the marks, and the version they were drawn on. */
+export interface RedactRequest extends RedactApplyOptions {
+  /**
+   * `DocumentSession.revision` when the attorney was asked. Main refuses any
+   * other: a page number from an older version can name a different page.
+   */
+  revision: number;
 }
 
 /**
@@ -225,6 +246,15 @@ export interface AiAskResult {
 
 /* ── raster: renderer-side page rasterization (foundation) ────────────── */
 
+/** What the reader actually drew, before rounding the canvas up to whole pixels. */
+export interface RasterFrame {
+  ref: { num: number; gen: number } | null;
+  view: number[];
+  rotate: number;
+  userUnit: number;
+  viewport: { width: number; height: number };
+}
+
 export interface RasterRequest {
   requestId: string;
   docId: string;
@@ -237,6 +267,14 @@ export interface RasterRequest {
    * those that print (a layer can be off for viewing and on for printing).
    */
   layers?: 'screen' | 'print';
+  /**
+   * Set for a redaction: names the version its pictures must all come from. The
+   * page is drawn from main's own bytes, never the tab's, and the answer says
+   * how it was drawn (`RasterResponse.frame`).
+   */
+  redaction?: string;
+  /** Draw nothing: let go of this document's copy in the window. */
+  forget?: boolean;
 }
 
 export interface RasterResponse {
@@ -245,5 +283,7 @@ export interface RasterResponse {
   png: Uint8Array | null;
   widthPx: number;
   heightPx: number;
+  /** Only for a `redaction` request. */
+  frame?: RasterFrame;
   error?: string;
 }

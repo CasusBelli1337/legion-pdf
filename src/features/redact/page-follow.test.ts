@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RedactionBox } from '@shared/types';
-import { followMarks, removedWithPagesNote, unfollowedNote } from './page-follow';
+import { changedNote, followMarks, removedWithPagesNote, unfollowedNote } from './page-follow';
 
 const RECT = { x: 72, y: 600, width: 200, height: 14 };
 const mark = (id: string, page: number): RedactionBox => ({ id, page, rect: RECT });
@@ -50,6 +50,13 @@ describe('redaction marks follow their pages', () => {
     expect(marks).toEqual([]);
     expect(note).toBe(unfollowedNote(2));
     expect(note).toContain('Nothing has been redacted');
+  });
+
+  it('drops the marks on a page that was rewritten, and keeps the others', () => {
+    const { marks, note } = followMarks([mark('a', 1), mark('b', 2)], { changed: [2] });
+    expect(marks).toEqual([mark('a', 1)]);
+    expect(note).toBe(changedNote(1));
+    expect(followMarks([mark('a', 1)], { changed: 'all' }).marks).toEqual([]);
   });
 
   it('never guesses at a page the map does not cover', () => {

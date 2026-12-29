@@ -97,7 +97,7 @@ function sharedEntries(cutting: Cutting, source: PDFPageLeaf): Map<PDFName, PDFO
   const entries = new Map<PDFName, PDFObject>();
   for (const key of PAGE_KEYS) {
     const name = PDFName.of(key);
-    const value = source.get(name) ?? source.getInheritableAttribute(name);
+    const value = key === 'UserUnit' ? source.get(name) : source.getInheritableAttribute(name);
     if (value !== undefined) entries.set(name, cutting.copier.copy(value));
   }
   const comments = commentsOf(cutting, source);

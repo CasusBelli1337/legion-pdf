@@ -8,7 +8,6 @@
  * on still holds the text, and the footer says where the redacted one is.
  */
 
-import type { RedactionBox } from '@shared/types';
 import { STOPPED_NOTHING_CHANGED } from '@shared/progress';
 import { useAppStore } from '@renderer/app/store';
 import { destroyFromGate } from './destroy-run';
@@ -16,11 +15,12 @@ import { prepareDisclosure } from './disclosure-store';
 import { runExitGate } from './exit-consent';
 import { exitCopy, REDACTION_NOT_APPLIED_AT_EXIT } from './exit-messages';
 import type { ExitKind } from './exit-messages';
+import { markedVersionOf, type MarkedVersion } from './marked-version';
 import { askAtExit, closeRedactConfirm } from './redact-confirm-host';
 import { useRedactionStore } from './redaction-store';
 
-async function applyFirst(docId: string, marks: readonly RedactionBox[], exit: ExitKind) {
-  const end = await destroyFromGate(docId, marks);
+async function applyFirst(docId: string, marked: MarkedVersion, exit: ExitKind) {
+  const end = await destroyFromGate(docId, marked);
   const store = useAppStore.getState();
   if (end.kind === 'stopped') {
     store.setNotice(STOPPED_NOTHING_CHANGED);
@@ -35,15 +35,15 @@ async function applyFirst(docId: string, marks: readonly RedactionBox[], exit: E
 
 /** True when the exit may go ahead with the document as it stands. */
 export async function exitGateFor(docId: string, exit: ExitKind): Promise<boolean> {
-  const state = useRedactionStore.getState();
-  const marks = state.docId === docId ? state.marks : [];
+  const marked = markedVersionOf(docId);
+  const { marks } = marked;
   if (marks.length === 0) return true;
   void prepareDisclosure(docId, marks);
   try {
     return await runExitGate({
       marks,
       ask: (count, pages) => askAtExit(count, pages, exit),
-      applyFirst: () => applyFirst(docId, marks, exit),
+      applyFirst: () => applyFirst(docId, marked, exit),
     });
   } finally {
     closeRedactConfirm();

@@ -490,6 +490,68 @@ permission prompt is refused but clipboard writes. The renderer's CSP is in `src
 instead of `'unsafe-inline'`, no localhost in `connect-src`). `style-src` keeps
 `'unsafe-inline'`: React's `style` attributes need it.
 
+## Marks and the version they were made on (`#seam:page-moves`)
+
+A page number means something only in one version of a document. Three parts keep
+a redaction mark on its page:
+
+- **The window** reads page numbers with a `PagesRead` (`src/features/page-moves/pages-now.ts`):
+  `pagesLoaded` for a search of the open PDF, `pageShown` for a page on screen, which is null from
+  a change until that page's picture and text layer are drawn again (or the text has failed), and
+  `whyNotMarked` for a selection, which no page it touches may hold back. The marks store takes nothing
+  read from another version, and writes version and page into the mark (`made`).
+- **The store in main** keeps a ledger of every change (`electron/services/page-ledger.ts`): where
+  pages went and which were rewritten. An operation names the pages it touched, or areas of
+  them (the boxes of the form fields it answered), when it calls `setBytes`; one that does not say
+  is taken to have rewritten them all.
+- **`redact:apply`** follows each mark's page through that ledger itself and refuses a mark whose
+  page is not where the mark is, or has changed since. It takes the version written in the mark on
+  trust: only the window's own guard keeps a mark off a page that has not been redrawn.
+
+`qa/redraw-proof.mjs` proves the screen half in the built app: `npm run build && xvfb-run -a node
+qa/redraw-proof.mjs`.
+
+Every way a document's bytes leave it asks about its marks first, refuses, or leaves the marked
+text out: `src/features/redact/marks-ask-first.test.ts` (`#seam:marks-ask-first`) lists them and fails
+on a call it does not know. A page that is squeezed on screen maps points through the box it stands
+in (`shownTransform`); `qa/mixed-width-proof.mjs` proves that in the built app.
+
+## Pages that share content
+
+pdf-lib adds to a page's list of instructions in place, and a page can share its list or its streams
+with others. Call `privatizePageContents(page)` before drawing; `applyStreamEdits` gives a page its
+own copy of a shared stream. `core/shared-contents.test.ts` runs every operation on such files.
+
+## Visible page (`#seam:visible-frame`)
+
+`core/page-frame.ts` owns the page a reader sees: the intersection of the sorted,
+inherited boxes in PDF user space, the displayed rotation and the page's own
+UserUnit. Use `shownFrame(page)` to place anything on a page; like the viewer it
+takes the whole sheet when the crop box is empty or off it, and it never refuses.
+Use `visibleSize(page)` for a new sheet in physical points. `visibleFrame(page)`
+is for redaction alone: empty, disjoint and non-finite boxes stop it.
+The drift guard in `core/page-frame.test.ts` lists the raw dictionary exceptions.
+
+A marked page must also have unambiguous keys: a frame key pdf-lib does not
+recognize (`/Cr#6fpBox`), an explicit null or a nonnumeric turn stops the
+redaction. On a page nobody marked only the misspelled key does, because a copy
+would lose it. New sheets pin their own full crop and zero turn. Imported pages
+keep their original effective frame.
+
+Redaction holds the source document's turn through verification and adoption.
+The renderer reads the held version and sends the actual page reference, view,
+turn, unit and fractional viewport beside the picture (`RasterResponse.frame`).
+The bridge refuses a redaction's picture that comes without them. Core checks every photograph before
+burning. Pixel positions use the requested resolution and unit, even when the
+canvas has a spare row.
+
+After rebuilding and again after re-OCR, every saved frame must still match.
+The independent corner projection must find opaque black across each entire
+mark in the saved image and one pixel inside it on a fresh drawing. Thin marks
+without an interior still require the complete image check. Drawing copies
+live outside the list of open documents, cannot be saved, and are released in
+both processes when drawing ends.
+
 ## Rasterization note (OCR + redaction both need page→PNG)
 
 pdfjs render-to-canvas happens in the RENDERER (it needs canvas). The

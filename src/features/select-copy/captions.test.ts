@@ -22,6 +22,9 @@ import type { PageSelection } from './smart-text';
 import { classifyConfirmed, pleadingPage } from './synthetic-pages';
 import type { Placed } from './synthetic-pages';
 import { itemOf } from './synthetic-pages';
+import { everyPageChecked } from './checked.testkit';
+
+everyPageChecked();
 
 /** Baseline of a pleading line, the way `pleadingPage` sets them. */
 const lineY = (line: number): number => 720 - (line - 1) * 24;

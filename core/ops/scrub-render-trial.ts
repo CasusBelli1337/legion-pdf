@@ -48,6 +48,7 @@ export const MAX_ROUNDS = 8;
 
 export interface Trial {
   atoms: Atom[];
+  scale?: number;
   crop: PdfRect;
   rotation: number;
   /** User-space places where a change is expected and allowed. */
@@ -89,7 +90,13 @@ export function startTrial(
 
 function frameOf(trial: Trial, picture: PagePicture): PageFrame {
   const { widthPx, heightPx } = picture;
-  return { crop: trial.crop, rotation: trial.rotation, widthPx, heightPx };
+  return {
+    crop: trial.crop,
+    rotation: trial.rotation,
+    widthPx,
+    heightPx,
+    ...(trial.scale === undefined ? {} : { scale: trial.scale }),
+  };
 }
 
 function place(trial: Trial, frame: PageFrame): void {

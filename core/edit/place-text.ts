@@ -15,6 +15,7 @@
 
 import { PDFName } from 'pdf-lib';
 import type { PdfRect } from '@shared/types';
+import { privatizePageContents } from '../stamps/page-contents';
 import { operatorsFor, type Drawing } from './emit-text';
 import type { PageText } from './inspect-text';
 import { IDENTITY, invert, type Matrix } from './matrix';
@@ -137,6 +138,7 @@ export function appendToPage(pageText: PageText, drawing: Drawing): void {
   const { page } = pageText;
   const operators = `q\nBT\n${operatorsFor(drawing, IDENTITY, true)}\nET\nQ\n`;
   // normalize() closes whatever the page's own content left open, so this runs in plain user space.
+  privatizePageContents(page);
   page.node.normalize();
   page.node.addContentStream(page.doc.context.register(page.doc.context.flateStream(operators)));
 }

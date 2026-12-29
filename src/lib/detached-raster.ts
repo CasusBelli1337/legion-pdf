@@ -12,6 +12,10 @@
  * files strictly one after another, so the cache turns "reparse a 200-page scan
  * for every page" into one parse per file — and never holds more than one
  * document's worth of memory. Moving to the next docId destroys the previous.
+ *
+ * A redaction is the exception: it names the version it draws, runs beside
+ * whatever else is being drawn, and says itself when it is done (`forget`). Its
+ * documents are held apart, so neither can take the other's away in mid-page.
  */
 
 import { sessionArrived } from './session-arrived';
@@ -26,6 +30,7 @@ async function fetchDocument(docId: string): Promise<PDFDocumentProxy> {
 }
 
 interface CacheEntry {
+  version: string;
   docId: string;
   loading: Promise<PDFDocumentProxy>;
 }
@@ -38,6 +43,7 @@ async function destroy(entry: CacheEntry | null): Promise<void> {
 
 export class DetachedDocuments {
   private current: CacheEntry | null = null;
+  private readonly held = new Map<string, CacheEntry>();
   /** Identifies the newest load, so a slow failure cannot evict a newer entry. */
   private generation = 0;
 
@@ -47,20 +53,41 @@ export class DetachedDocuments {
    * file rasterizing at the same time share a single load rather than racing
    * into several.
    */
-  open(docId: string): Promise<PDFDocumentProxy> {
+  open(docId: string, version?: string): Promise<PDFDocumentProxy> {
+    if (version !== undefined) return this.hold(docId, version);
     const cached = this.current;
     if (cached !== null && cached.docId === docId) return cached.loading;
     this.generation += 1;
     const loading = this.replace(cached, docId, this.generation);
-    this.current = { docId, loading };
+    this.current = { docId, loading, version: '' };
     return loading;
   }
 
-  /** Tears down the cached document. Safe to call when there is none. */
-  async dispose(): Promise<void> {
+  private hold(docId: string, version: string): Promise<PDFDocumentProxy> {
+    const held = this.held.get(docId);
+    if (held?.version === version) return held.loading;
+    void destroy(held ?? null);
+    const loading = fetchDocument(docId);
+    this.held.set(docId, { docId, loading, version });
+    return loading;
+  }
+
+  async forget(docId: string): Promise<void> {
+    const held = this.held.get(docId) ?? null;
+    this.held.delete(docId);
+    await destroy(held);
+    if (this.current?.docId !== docId) return;
     const previous = this.current;
     this.current = null;
     await destroy(previous);
+  }
+
+  /** Tears down every document. Safe to call when there is none. */
+  async dispose(): Promise<void> {
+    const all = [this.current, ...this.held.values()];
+    this.current = null;
+    this.held.clear();
+    await Promise.all(all.map(destroy));
   }
 
   private async replace(

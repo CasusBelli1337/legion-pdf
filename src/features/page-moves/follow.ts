@@ -7,7 +7,7 @@
  * MIGHT be on the wrong page must never be applied.
  */
 
-import type { PageMove } from '@shared/types';
+import type { PageNews } from '@shared/types';
 
 export interface Followed<T> {
   kept: T[];
@@ -19,9 +19,11 @@ export interface Followed<T> {
 
 export function followPages<T extends { page: number }>(
   items: readonly T[],
-  move: PageMove,
+  move: PageNews,
   onPage: (item: T, page: number) => T = (item, page) => ({ ...item, page })
 ): Followed<T> {
+  // Placed work is drawn over whatever the page says: a change under it takes nothing from it.
+  if ('changed' in move) return { kept: [...items], dropped: 0, unfollowed: false };
   if ('unknown' in move) return { kept: [], dropped: items.length, unfollowed: items.length > 0 };
   const kept: T[] = [];
   for (const item of items) {

@@ -5,13 +5,14 @@
  * "could not be searched" and removed by default when redacting.
  */
 
+import { applyWithFixture as applyRedactions } from '@core/redact/raster.testkit';
+import { nodeRenderPort } from '@core/ops/scrub-render.testkit';
 import { PDFDocument, PDFName, PDFString, StandardFonts } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import type { RedactApplyOptions } from '@shared/types';
 import { forensicHits } from '@core/ops/scrub-forensics.testkit';
 import { plainDocument } from '@core/ops/scrub-history.testkit';
 import { annotate, stream } from '@core/ops/scrub-plant.testkit';
-import { applyRedactions } from './apply';
 import { findTermCarriers } from './carriers';
 import { fakePageRaster } from './raster.testkit';
 
@@ -92,6 +93,7 @@ async function withBinaryAttachment(): Promise<Uint8Array> {
 }
 
 const ports = {
+  render: nodeRenderPort,
   rasterize: () =>
     Promise.resolve(fakePageRaster({ crop: { x: 0, y: 0, width: 300, height: 300 }, dpi: 72 })),
 };

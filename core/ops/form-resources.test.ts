@@ -4,9 +4,10 @@
  * drew stayed in the file after Delete, Extract, Split, Insert and Redact.
  */
 
+import { applyWithFixture as applyRedactions } from '@core/redact/raster.testkit';
+import { nodeRenderPort } from '@core/ops/scrub-render.testkit';
 import { PDFDict, PDFDocument, PDFName, PDFString, StandardFonts } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
-import { applyRedactions } from '../redact/apply';
 import { fakePageRaster } from '../redact/raster.testkit';
 import { deletePages } from './delete-pages';
 import { extractPages } from './extract';
@@ -77,6 +78,7 @@ async function redactPageTwo(bytes: Uint8Array): Promise<Uint8Array> {
       verifyStrings: [],
     },
     {
+      render: nodeRenderPort,
       rasterize: () =>
         Promise.resolve(fakePageRaster({ crop: { x: 0, y: 0, width: 300, height: 300 }, dpi: 72 })),
     }

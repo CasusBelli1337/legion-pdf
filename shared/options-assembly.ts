@@ -92,10 +92,26 @@ export type PageMap = (number | null)[];
  */
 export type PageMove = { map: PageMap } | { unknown: true };
 
+/** One place on a page, in the page's own coordinates. */
+export interface PageArea {
+  page: number;
+  rect: PdfRect;
+}
+
+/** What a change rewrote: every page, whole pages by number, or only areas of them. */
+export type Rewritten = 'all' | readonly (number | PageArea)[];
+
+/**
+ * What the window is told about a change: a move, or what was rewritten
+ * where it is. A placed signature does not mind the second; a redaction mark
+ * was made on what the page said before, so it goes.
+ */
+export type PageNews = PageMove | { changed: Rewritten };
+
 /** Pushed on `file:pagesMoved` whenever a document's pages are renumbered. */
 export interface PagesMovedEvent {
   docId: string;
-  move: PageMove;
+  move: PageNews;
 }
 
 export interface ReorderOptions {
@@ -273,4 +289,6 @@ export interface FillFormDetail {
   /** Both counts, and they must match — a skipped field is a thrown error. */
   requested: number;
   applied: number;
+  /** Every box of the fields written, on every page that shows one. */
+  areas: PageArea[];
 }

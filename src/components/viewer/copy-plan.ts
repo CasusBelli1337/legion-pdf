@@ -1,26 +1,21 @@
 /**
  * What Ctrl+C should do, decided from where the selection is.
  *
- * Three answers. Leave it alone: the copy is from a panel or a text box.
- * Upgrade: every selected word is on screen, so the browser's own copy runs
- * first and the cleaned text replaces it a moment later – if cleaning fails,
- * the attorney still has the whole passage. Read the file: the selection runs
- * past the pages on screen, the browser's copy would be PART of it, so that
- * copy is stopped and nothing reaches the clipboard until the whole text has
- * been read and counted.
+ * Two answers. Leave it alone: the copy is from a panel or a text box. Read the
+ * file: the browser's own copy is stopped and nothing reaches the clipboard until
+ * the whole text has been read, counted, and checked for words nobody can see. The
+ * browser's copy takes those words along, and only the part of a long selection that
+ * is on screen, so it never stands in for ours, not even for a moment.
  */
 
 import { describeError } from '../../lib/describe-error';
-import { coversRange } from '../../lib/document-range';
 import type { DocumentRange } from '../../lib/document-range';
 
-export type CopyPlan = 'leave' | 'upgrade' | 'read-file';
+export type CopyPlan = 'leave' | 'read-file';
 
 export interface CopySituation {
   /** The selection the viewer is holding for this document. */
   held: DocumentRange | null;
-  /** What the browser's selection covers of the pages on screen. */
-  onScreen: DocumentRange | null;
   /** True when the browser's selection lies wholly inside the page run. */
   inPages: boolean;
   /** True when the browser has text selected somewhere outside the page run. */
@@ -30,10 +25,9 @@ export interface CopySituation {
 }
 
 export function copyPlan(situation: CopySituation): CopyPlan {
-  const { held, onScreen, inPages, elsewhere, fromTextBox } = situation;
+  const { held, inPages, elsewhere, fromTextBox } = situation;
   if (fromTextBox || elsewhere) return 'leave';
-  if (held === null) return inPages ? 'upgrade' : 'leave';
-  return inPages && coversRange(onScreen, held) ? 'upgrade' : 'read-file';
+  return held !== null || inPages ? 'read-file' : 'leave';
 }
 
 interface Counted {

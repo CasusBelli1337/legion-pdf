@@ -198,3 +198,12 @@ describe('assertRasterMatchesPage', () => {
     expect(() => assertRasterMatchesPage(2, 0, LETTER, 0, 0)).toThrow(RedactionGeometryError);
   });
 });
+
+it('ignores a malformed turn in both directions even with raw angles', () => {
+  for (const angle of [89.6, 170]) {
+    expect(pdfRectToPixels(MARK, angle, LETTER, 612, 792)).toEqual(
+      pdfRectToPixels(MARK, 0, LETTER, 612, 792)
+    );
+    expect(imagePlacement(angle, LETTER)).toEqual(imagePlacement(0, LETTER));
+  }
+});

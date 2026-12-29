@@ -22,6 +22,7 @@ import type {
 } from '@shared/types';
 import { finish, loadPdf } from '../ops/pdf-io';
 import type { ProgressReporter } from '../ops/pdf-io';
+import { privatizePageContents } from '../stamps/page-contents';
 import { countOf } from '@shared/plural';
 
 const FIELD_FONT_SIZE = 10;
@@ -124,6 +125,7 @@ function createEsignTextField(
 
 function drawSignatureGuide(page: PDFPage, placed: PlacedField, font: PDFFont): void {
   const { x, y, width, height } = placed.field.rect;
+  privatizePageContents(page);
   page.drawRectangle({
     x,
     y,

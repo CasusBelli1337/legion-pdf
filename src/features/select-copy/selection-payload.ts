@@ -3,6 +3,7 @@
  * sits on each page, and the counts that prove the text is all of it.
  */
 
+import type { PagesRead } from '@renderer/features/page-moves/pages-now';
 import type { PdfRect } from '@shared/types';
 import type { CiteConfidence } from './cite';
 import type { CiteRange } from './contract';
@@ -18,6 +19,11 @@ export interface SelectionPage {
 
 export interface SelectionPayload {
   docId: string;
+  /**
+   * The version the selection was made on; null when its page had not been redrawn
+   * since a change, and then it cannot be marked for redaction (`#seam:page-moves`).
+   */
+  readOn: PagesRead | null;
   text: string;
   cite: CiteRange | null;
   citeConfidence: CiteConfidence;
@@ -33,6 +39,8 @@ export interface SelectionPayload {
    * silently leave them out, so marking is refused while this is not empty.
    */
   unmarkedPages: number[];
+  /** Pages that could not be checked for text nobody can see: nothing on them is copied. */
+  uncheckedPages: number[];
 }
 
 /** "Page 212 of 500" while a long selection is read: its place in the selection, not in the file. */

@@ -179,7 +179,8 @@ async function forcePage(
     pageNumber,
     original: reading.joined.bytes,
     crop: reading.crop,
-    rotation: reading.page.getRotation().angle,
+    rotation: reading.rotation,
+    userUnit: reading.userUnit,
     specks: speckAreas(reading.verdicts),
   };
   const names = chosen.paints.flatMap((paint) => (paint.name === null ? [] : [paint.name]));

@@ -9,6 +9,7 @@
  * box is still open and the text can still be shortened.
  */
 
+import { shownFrame } from '@core/page-frame';
 import type { PdfRect } from '@shared/types';
 import type { PageText } from './inspect-text';
 import type { Plan, PlanRow } from './plan-edit';
@@ -145,7 +146,7 @@ export function refuseWithoutRoom(pageText: PageText, plan: Plan): void {
     plan,
     others: plan.found.pageLines.filter((line) => !own.has(line)),
     nested: pageText.scan.nested.map((glyph) => glyph.box),
-    page: pageText.page.getCropBox(),
+    page: shownFrame(pageText.page).crop,
     size: plan.found.block.font.sizePt,
   };
   for (const row of plan.rows) if (!row.kept) refuseRow(room, row);

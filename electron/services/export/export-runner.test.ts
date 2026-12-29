@@ -78,6 +78,7 @@ function harness(options: HarnessOptions = {}): Harness {
     bytesOf: () => new Uint8Array([1, 2, 3]),
     fileNameOf: () => FILE_NAME,
     pageCountOf: () => PAGE_COUNT,
+    currentVersion: () => () => true,
     emitProgress: (event) => progress.push(event),
     sizeOf: options.sizeOf ?? ((path) => Promise.resolve(disk.get(path)?.byteLength ?? 0)),
   };

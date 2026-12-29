@@ -9,9 +9,10 @@
  * hold Delete, Extract, Split and Redact to the result.
  */
 
+import { applyWithFixture as applyRedactions } from '@core/redact/raster.testkit';
+import { nodeRenderPort } from '@core/ops/scrub-render.testkit';
 import { PDFDict, PDFDocument, PDFName, PDFStream } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
-import { applyRedactions } from '../redact/apply';
 import { fakePageRaster } from '../redact/raster.testkit';
 import { deletePages } from './delete-pages';
 import { extractPages } from './extract';
@@ -34,13 +35,14 @@ async function redactPageTwo(bytes: Uint8Array): Promise<Uint8Array> {
     bytes,
     {
       boxes: [{ id: 'm', page: 2, rect: { x: 0, y: 0, width: 200, height: 200 } }],
-      dpi: 72,
+      dpi: 48,
       reOcr: false,
       verifyStrings: [],
     },
     {
+      render: nodeRenderPort,
       rasterize: () =>
-        Promise.resolve(fakePageRaster({ crop: { x: 0, y: 0, width: 200, height: 200 }, dpi: 72 })),
+        Promise.resolve(fakePageRaster({ crop: { x: 0, y: 0, width: 300, height: 300 }, dpi: 48 })),
     }
   );
   return outcome.result.bytes;

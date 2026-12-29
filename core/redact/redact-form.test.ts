@@ -5,6 +5,8 @@
  * carried no form at all, and every kept field was dead.
  */
 
+import { applyWithFixture as applyRedactions } from '@core/redact/raster.testkit';
+import { nodeRenderPort } from '@core/ops/scrub-render.testkit';
 import { describe, expect, it } from 'vitest';
 import {
   FIELDS,
@@ -17,7 +19,6 @@ import {
 import { fillFormFields } from '@core/ops/fill-form';
 import { formFacts, pdfjsFields } from '@core/ops/form-facts.testkit';
 import { CLEAN_STRUCTURE, fileStructure, forensicHits } from '@core/ops/scrub-forensics.testkit';
-import { applyRedactions } from './apply';
 import { fakePageRaster } from './raster.testkit';
 
 async function redactPage(bytes: Uint8Array, page: number) {
@@ -30,6 +31,7 @@ async function redactPage(bytes: Uint8Array, page: number) {
       verifyStrings: [],
     },
     {
+      render: nodeRenderPort,
       rasterize: () =>
         Promise.resolve(fakePageRaster({ crop: { x: 0, y: 0, width: 612, height: 792 }, dpi: 72 })),
     }

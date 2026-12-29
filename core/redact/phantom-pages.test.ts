@@ -6,11 +6,12 @@
  * whatever it finds there.
  */
 
+import { applyWithFixture as applyRedactions } from '@core/redact/raster.testkit';
+import { nodeRenderPort } from '@core/ops/scrub-render.testkit';
 import { PDFDocument, PDFName, StandardFonts } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { deletePages } from '@core/ops';
 import { CLEAN_STRUCTURE, fileStructure, forensicHits } from '@core/ops/scrub-forensics.testkit';
-import { applyRedactions } from './apply';
 import { fakePageRaster } from './raster.testkit';
 
 const SECRET = 'SECRETONPAGETWO';
@@ -45,6 +46,7 @@ async function redactPageTwo(bytes: Uint8Array): Promise<Uint8Array> {
       verifyStrings: [],
     },
     {
+      render: nodeRenderPort,
       rasterize: () =>
         Promise.resolve(fakePageRaster({ crop: { x: 0, y: 0, width: 300, height: 300 }, dpi: 72 })),
     }

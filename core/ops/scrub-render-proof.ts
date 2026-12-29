@@ -41,6 +41,7 @@ export interface ChangedPage {
   original: Uint8Array;
   crop: PdfRect;
   rotation: number;
+  userUnit?: number;
   /** User-space boxes of removed text of 1pt or less. */
   specks: PdfRect[];
 }
@@ -68,7 +69,13 @@ function hasAnnotations(document: PDFDocument, pageNumber: number): boolean {
 /** The largest difference between the two pictures, or null when a reader could see one. */
 function unchanged(page: ChangedPage, before: PagePicture, after: PagePicture): number | null {
   const { widthPx, heightPx } = before;
-  const frame = { crop: page.crop, rotation: page.rotation, widthPx, heightPx };
+  const frame = {
+    crop: page.crop,
+    rotation: page.rotation,
+    widthPx,
+    heightPx,
+    scale: (PROOF_DPI / 72) * (page.userUnit ?? 1),
+  };
   const allowed = page.specks.flatMap((area) => {
     const box = pixelsOf(frame, area, 2);
     return box === null ? [] : [box];

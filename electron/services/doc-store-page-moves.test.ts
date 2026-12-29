@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { PageMove } from '@shared/types';
+import type { PageNews } from '@shared/types';
 import { insertedPagesMap, removedPagesMap, reorderedPagesMap } from '@core/ops';
 import { DocStore } from './doc-store';
 
@@ -21,7 +21,7 @@ async function makePdf(pages: number): Promise<Uint8Array> {
 describe('DocStore page moves', () => {
   let workDir: string;
   let store: DocStore;
-  let moves: PageMove[];
+  let moves: PageNews[];
   let docId: string;
 
   beforeEach(async () => {
@@ -37,9 +37,21 @@ describe('DocStore page moves', () => {
   });
   afterEach(() => rm(workDir, { recursive: true, force: true }));
 
-  it('says nothing for a change that keeps every page where it was', async () => {
+  it('names the pages a change rewrote, or all of them when it does not say', async () => {
+    await store.setBytes(docId, await makePdf(4), undefined, undefined, undefined, [3]);
+    await store.undo(docId);
+    await store.setBytes(docId, await makePdf(4), undefined, undefined, undefined, []);
     await store.setBytes(docId, await makePdf(4));
-    expect(moves).toEqual([]);
+    expect(moves).toEqual([{ changed: [3] }, { changed: [3] }, { changed: 'all' }]);
+  });
+
+  it('takes back what both changes did when one Undo step holds two', async () => {
+    await store.setBytes(docId, await makePdf(4), 'edit', undefined, undefined, [2]);
+    const { undoMark } = store.undoState(docId);
+    await store.setBytes(docId, await makePdf(4), 'copies', undoMark, undefined, [4]);
+    moves.length = 0;
+    await store.undo(docId);
+    expect(moves).toEqual([{ changed: [2, 4] }]);
   });
 
   it('announces a delete, then the same move backwards on Undo and again on Redo', async () => {

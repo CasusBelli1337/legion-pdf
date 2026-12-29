@@ -127,7 +127,17 @@ describe('objects the app builds pass their own schemas', () => {
       (line) => `mark-${line}`
     );
     expect(boxes.length).toBeGreaterThan(0);
-    const request = [DOC, { boxes, dpi: 300, reOcr: true, verifyStrings: ['closing date'] }];
+    const made = { revision: 0, page: 1 };
+    const request = [
+      DOC,
+      {
+        boxes: boxes.map((box) => ({ ...box, made })),
+        dpi: 300,
+        reOcr: true,
+        verifyStrings: ['closing date'],
+        revision: 0,
+      },
+    ];
     expect(() => parseArgs('redact:apply', request)).not.toThrow();
   });
 });

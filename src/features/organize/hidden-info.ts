@@ -27,6 +27,7 @@ import {
 } from './hidden-spots';
 import { wasStopped, whileWorking } from './hidden-info-working';
 import type { HiddenChoice } from './hidden-checklist';
+import { pagesNow } from '@renderer/features/page-moves/pages-now';
 import { clearedForLongJob, pageCountOf } from './long-job';
 import { scrubReceipt } from './production-receipts';
 import type { ScrubReceipt } from './production-receipts';
@@ -55,6 +56,7 @@ interface Asked {
 
 /** The attorney's ticks, as the categories to remove. Null = cancelled. */
 async function askHiddenChoice(docId: string): Promise<Asked | null> {
+  const readOn = pagesNow(docId);
   const summary = await inspect(docId);
   if (summary === null) return null;
   // Nothing to tick and nothing to look at: there is no question to ask.
@@ -68,6 +70,7 @@ async function askHiddenChoice(docId: string): Promise<Asked | null> {
     checklist: checklistLines(summary),
     footnotes: couldNotCheckLines(summary),
     spots: uncheckedSpots(summary.passages, true),
+    spotsReadOn: readOn,
     choices: [
       { id: REMOVE, label: 'Remove', variant: 'primary' },
       { id: CANCELLED, label: 'Cancel', variant: 'quiet' },
@@ -118,6 +121,7 @@ export async function removeHiddenInformationFrom(
   const asked = await askHiddenChoice(docId);
   if (asked === null) return;
   let cleaned: Cleaned | null = null as Cleaned | null;
+  const before = pagesNow(docId);
   await run(async () => {
     cleaned = await scrubForProduction(docId, asked);
     return cleaned.receipt.short;
@@ -125,11 +129,18 @@ export async function removeHiddenInformationFrom(
   // Shown once the runner has put the cleaned bytes in front: the strip
   // describes THAT document, and closes when it changes again (Undo).
   if (cleaned !== null) {
+    const now = pagesNow(docId);
+    // The spots are on the version the removal made, and on no later one.
+    const isItsOwn = now.revision === (before.revision ?? 0) + 1;
     void showInStrip(
       docId,
       'Remove hidden information: what changed and what is still in the file.',
       cleaned.receipt.details,
-      { spots: cleaned.spots, conclusion: cleaned.conclusion }
+      {
+        spots: cleaned.spots,
+        conclusion: cleaned.conclusion,
+        spotsReadOn: isItsOwn ? now : undefined,
+      }
     );
   }
 }

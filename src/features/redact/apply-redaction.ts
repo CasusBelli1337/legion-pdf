@@ -16,6 +16,8 @@
  */
 
 import type { RedactVerifyResult, RedactionBox } from '@shared/types';
+import { CHANGED_SINCE_ASKED } from '@shared/redaction-count';
+import { refresh } from '@renderer/app/document-work';
 import { useAppStore } from '@renderer/app/store';
 import { LONG_JOBS, clearedForLongJob, pageCountOf } from '@renderer/features/organize/long-job';
 import { noteWhatStayedBehind } from './left-behind';
@@ -31,6 +33,8 @@ export const REDACT_DPI = 300;
 
 export interface ApplyRequest {
   boxes: RedactionBox[];
+  /** The version `boxes` were drawn on (marked-version.ts). */
+  revision: number | undefined;
   verifyStrings: string[];
   reOcr: boolean;
   /** Keep comments, links and attachments that quote a term. Default: remove them. */
@@ -119,8 +123,10 @@ export async function applyRedaction(
   useRedactionStore.getState().startRun(docId);
   useAppStore.getState().setBusy('Redacting');
   try {
+    if (request.revision === undefined) throw new Error(CHANGED_SINCE_ASKED);
     const result = await window.librarius.redact.apply(docId, {
       boxes: request.boxes,
+      revision: request.revision,
       dpi: REDACT_DPI,
       reOcr: request.reOcr,
       verifyStrings: request.verifyStrings,
@@ -138,6 +144,8 @@ export async function applyRedaction(
     return resultDocId === null ? NOT_APPLIED : { kind: 'applied', redactedId: resultDocId };
   } catch (error) {
     useRedactionStore.getState().failRun(describeError(error));
+    // A change that failed half way leaves the window behind main, and every retry refused.
+    await refresh(docId).catch(() => undefined);
     return NOT_APPLIED;
   } finally {
     useAppStore.getState().setBusy(null);

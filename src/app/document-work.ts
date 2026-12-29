@@ -60,7 +60,7 @@ function say(line: string | null): void {
 }
 
 /** The bytes a change made in the main process left: the tab must show and count them. */
-async function refresh(docId: string): Promise<void> {
+export async function refresh(docId: string): Promise<void> {
   const { sessions, replaceSession } = useAppStore.getState();
   if (!sessions.some((session) => session.id === docId)) return;
   replaceSession(await window.librarius.file.read(docId));

@@ -46,6 +46,7 @@ import { carryBook } from '@core/ops/scrub-render-book';
 import { unseenPagesOf } from '../services/export/unseen-pages';
 import { unseenOnPages } from '../services/export/unseen-reader';
 import { hiddenRenderOf, type HiddenRender } from '../services/hidden-render';
+import { ADDS_ONLY, type Touched } from '../services/page-ledger';
 import { readPdfFile } from '../services/pdf-intake';
 import { explainSourceFailure } from '../services/source-diagnosis';
 import type { IpcContext } from './context';
@@ -58,9 +59,10 @@ async function keep<T>(
   context: IpcContext,
   docId: string,
   result: OpResult<T>,
-  pageMap?: PageMap
+  pageMap?: PageMap,
+  touched?: Touched
 ): Promise<OpResult<T>> {
-  await context.store.setBytes(docId, result.bytes, undefined, undefined, pageMap);
+  await context.store.setBytes(docId, result.bytes, undefined, undefined, pageMap, touched);
   return result;
 }
 
@@ -92,7 +94,9 @@ function registerPageHandlers(context: IpcContext): void {
     keep(
       context,
       docId,
-      await rotatePages(context.store.bytes(docId), options, reporter(context, docId, 'Rotating'))
+      await rotatePages(context.store.bytes(docId), options, reporter(context, docId, 'Rotating')),
+      undefined,
+      options.pages
     )
   );
 
@@ -166,7 +170,7 @@ function registerDocumentHandlers(context: IpcContext): void {
   });
 
   handle(IPC.ops.bookmarksSet, async (_event, docId: string, tree: BookmarkNode[]) =>
-    keep(context, docId, await setBookmarks(context.store.bytes(docId), tree))
+    keep(context, docId, await setBookmarks(context.store.bytes(docId), tree), undefined, ADDS_ONLY)
   );
 
   handle(
@@ -179,22 +183,23 @@ function registerDocumentHandlers(context: IpcContext): void {
           context.store.bytes(docId),
           options,
           reporter(context, docId, 'Flattening markups and form fields')
-        )
+        ),
+        undefined,
+        ADDS_ONLY
       )
   );
 
   handle(
     IPC.ops.fillForm,
-    async (_event, docId: string, options: FillFormOptions): Promise<OpResult<FillFormDetail>> =>
-      keep(
-        context,
-        docId,
-        await fillFormFields(
-          context.store.bytes(docId),
-          options,
-          reporter(context, docId, 'Filling form fields')
-        )
-      )
+    async (_event, docId: string, options: FillFormOptions): Promise<OpResult<FillFormDetail>> => {
+      const result = await fillFormFields(
+        context.store.bytes(docId),
+        options,
+        reporter(context, docId, 'Filling form fields')
+      );
+      // A new answer takes the place of the one a mark may have been drawn over.
+      return keep(context, docId, result, undefined, result.detail.areas);
+    }
   );
 }
 

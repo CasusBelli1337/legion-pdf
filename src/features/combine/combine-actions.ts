@@ -10,9 +10,11 @@ import { IPC } from '@shared/ipc';
 import type { ProgressEvent } from '@shared/types';
 import { describeError, describeFailure } from '@renderer/lib/describe-error';
 import { whenSettled } from '@renderer/app/document-work';
+import { readyToSave } from '@renderer/app/save-gates';
 import { useAppStore } from '@renderer/app/store';
 import { writeTypedAnswers } from '@renderer/features/forms/save-filling';
 import { openNewDocuments } from '@renderer/features/organize/new-documents';
+import { refuseMarkedSources } from '@renderer/features/redact/marked-sources';
 import { fileNameOf } from './combine-list';
 import { combinedReceipt } from './combine-messages';
 import { useCombineStore } from './combine-store';
@@ -73,14 +75,18 @@ export async function runCombine(): Promise<void> {
   useCombineStore.getState().begin(label);
   useAppStore.getState().setBusy(label);
   const stopProgress = watchProgress();
+  const sources = entries.map((entry) => entry.source);
   try {
-    for (const { source } of entries) {
+    // Before typed answers are written: writing one can clear a mark, and the question with it.
+    refuseMarkedSources(sources, 'combine');
+    for (const source of sources) {
       if (source.docId === undefined) continue;
       await whenSettled(source.docId, 'combining');
       await writeTypedAnswers(source.docId);
     }
+    refuseMarkedSources(sources, 'combine');
     const result = await window.librarius.ops.merge({
-      sources: entries.map((entry) => entry.source),
+      sources,
       preserveBookmarks: true,
       bookmarkEachFile,
     });
@@ -110,7 +116,8 @@ export async function runCombine(): Promise<void> {
 /** Save As on the combined document — it exists only in memory until this. */
 export async function saveCombined(docId: string): Promise<void> {
   try {
-    await whenSettled(docId, 'saving');
+    // The questions every save asks: the combined file can have been marked since.
+    if (!(await readyToSave(docId))) return;
     const saved = await window.librarius.file.saveAs(docId, 'Combined.pdf');
     if (saved === null) return;
     useAppStore.getState().replaceSession(await window.librarius.file.read(docId));

@@ -106,3 +106,43 @@ describe('MainRasterBridge', () => {
     expect([1, 2, 4, 8, 128].map(maxDrawingFor)).toEqual([1, 1, 2, 4, 4]);
   });
 });
+
+it('a throwing send frees its slot and starts the next waiting picture immediately', async () => {
+  const broken = {
+    webContents: {
+      send: () => {
+        throw new Error('Window closed.');
+      },
+    },
+  };
+  let next = 0;
+  const raster = new MainRasterBridge(() => (++next === 2 ? (broken as never) : window), {
+    maxDrawing: 1,
+  });
+  const first = raster.request(page(1));
+  const second = expect(raster.request(page(2))).rejects.toThrow('Window closed.');
+  const last = raster.request(page(3));
+  drawn(1);
+  await second;
+  expect(sent.map((job) => job.page)).toEqual([1, 3]);
+  drawn(3);
+  await Promise.all([first, last]);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('refuses a picture for a redaction that does not say how it was drawn', async () => {
+  const raster = bridge(2);
+  const frame = {
+    ref: { num: 7, gen: 1 },
+    view: [1, 2, 3, 4],
+    rotate: 90,
+    userUnit: 2,
+    viewport: { width: 4, height: 4 },
+  };
+  const told = raster.request({ ...page(1), redaction: 'source' });
+  const silent = raster.request({ ...page(2), redaction: 'source' });
+  drawn(1, { frame });
+  drawn(2);
+  await expect(told).resolves.toMatchObject({ frame });
+  await expect(silent).rejects.toThrow(/page 2/);
+});

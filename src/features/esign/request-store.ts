@@ -18,7 +18,7 @@ import type {
   EsignFieldKind,
   EsignReceipt,
   EsignSigner,
-  PageMove,
+  PageNews,
   PdfRect,
 } from '@shared/types';
 import { useAppStore } from '@renderer/app/store';
@@ -69,7 +69,7 @@ export interface EsignRequestState {
   /** Drops request state for documents that are no longer open. */
   retainDocuments(docIds: readonly string[]): void;
   /** The pages were renumbered (`#seam:page-moves`): each field moves with its page or goes. */
-  followPages(docId: string, move: PageMove): Followed<RequestField>;
+  followPages(docId: string, move: PageNews): Followed<RequestField>;
 }
 
 /**
@@ -145,7 +145,7 @@ function retained(
 function movedFields(
   current: EsignRequestState,
   docId: string,
-  move: PageMove
+  move: PageNews
 ): { state: Partial<EsignRequestState>; followed: Followed<RequestField> } {
   const followed = followPages(
     current.fields.filter((field) => field.docId === docId),

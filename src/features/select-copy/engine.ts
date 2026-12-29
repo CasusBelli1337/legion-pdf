@@ -15,7 +15,7 @@
 import type { CiteRange, DocumentRange, PageClassification, SelectCopyEngine } from './contract';
 import { citeForSelection } from './cite';
 import { blocksOf } from './copied-slices';
-import { verifyCopy } from './copy-check';
+import { refuseUnchecked, verifyCopy } from './copy-check';
 import { isDocumentRange, pagesOfRange, slicesOnPage } from './document-range';
 import { asSelection, isSelectedRuns, normalizeRuns, runsFromSelection } from './dom-selection';
 import type { SelectedRun } from './dom-selection';
@@ -29,6 +29,7 @@ import type { SlicePlacer } from './selection-quads';
 import { copiedLinesFor } from './smart-text';
 import type { PageSelection } from './smart-text';
 
+import { selectionReadOn } from '../../components/viewer/selection-model';
 import { watermarkItems } from '../../lib/layout/watermark';
 import { MARKUP_PAGE_LIMIT, PAGES_PER_BREATH } from './selection-payload';
 import type {
@@ -107,6 +108,8 @@ class Engine implements SelectCopyEngineHandle {
   readonly #source: PageItemSource;
   readonly #pages = new Map<number, Promise<ClassifiedPage>>();
   readonly #settled = new Map<number, Promise<ClassifiedPage>>();
+  /** Pages whose text main could not check for words nobody can see (`PageInput.unchecked`). */
+  readonly #unchecked = new Set<number>();
   #context: Promise<DocumentContext> | null = null;
   #citePrefix = '';
 
@@ -141,7 +144,8 @@ class Engine implements SelectCopyEngineHandle {
   }
 
   async copyText(selection: unknown, onProgress?: OnReadProgress): Promise<CopiedText | null> {
-    const { selections, expected } = await this.#selectionsFor(selection, onProgress);
+    const { selections, expected, unchecked } = await this.#checked(selection, onProgress);
+    refuseUnchecked(unchecked);
     const copied = copiedLinesFor(selections);
     const count = verifyCopy(selections, expected, copied);
     return copied.text.length === 0 ? null : { text: copied.text, ...count };
@@ -151,7 +155,8 @@ class Engine implements SelectCopyEngineHandle {
     selection: unknown,
     onProgress?: OnReadProgress
   ): Promise<SelectionPayload | null> {
-    const { selections, expected } = await this.#selectionsFor(selection, onProgress);
+    const readOn = selectionReadOn(this.docId);
+    const { selections, expected, unchecked } = await this.#checked(selection, onProgress);
     if (selections.length === 0) return null;
     const copied = copiedLinesFor(selections);
     const count = verifyCopy(selections, expected, copied);
@@ -163,12 +168,14 @@ class Engine implements SelectCopyEngineHandle {
       : await Promise.all(selections.map((each) => this.#pageQuads(each)));
     return {
       docId: this.docId,
+      readOn,
       text: copied.text,
       cite,
       citeConfidence: confidence,
       pages: pages.filter((entry) => entry.quads.length > 0),
       count,
       marksWithheld,
+      uncheckedPages: unchecked,
       unmarkedPages: pages
         .filter((entry) => entry.quads.length === 0 && entry.text !== '')
         .map((entry) => entry.page),
@@ -207,7 +214,9 @@ class Engine implements SelectCopyEngineHandle {
     if (cached !== undefined) return cached;
     const pending = (async () => {
       const context = await this.#documentContext();
-      return classifyPage(await this.#source.loadPage(page), context);
+      const input = await this.#source.loadPage(page);
+      if (input.unchecked === true) this.#unchecked.add(page);
+      return classifyPage(input, context);
     })();
     this.#pages.set(page, pending);
     return pending;
@@ -241,6 +250,28 @@ class Engine implements SelectCopyEngineHandle {
     // A condensed sheet's own numbers stand; only a watermark changes how it reads.
     if (own.regions.length > 1 && watermark.size === 0) return own;
     return classifyPage(input, context, { printed: settlePrintedNumber(page, nearby), watermark });
+  }
+
+  /**
+   * The selection, and those of its pages that could not be checked. A page is asked
+   * about once more first: the last answer can have failed for a passing reason.
+   */
+  async #checked(
+    selection: unknown,
+    onProgress?: OnReadProgress
+  ): Promise<Read & { unchecked: number[] }> {
+    // Fixed now: the browser's selection can be another one by the second reading.
+    const fixed = isDocumentRange(selection) ? selection : runsOf(selection);
+    const first = await this.#selectionsFor(fixed, onProgress);
+    const failed = first.expected.filter((page) => this.#unchecked.has(page));
+    if (failed.length === 0) return { ...first, unchecked: [] };
+    for (const page of failed) {
+      this.#unchecked.delete(page);
+      this.#pages.delete(page);
+      this.#settled.delete(page);
+    }
+    const again = await this.#selectionsFor(fixed, onProgress);
+    return { ...again, unchecked: again.expected.filter((page) => this.#unchecked.has(page)) };
   }
 
   async #selectionsFor(selection: unknown, onProgress?: OnReadProgress): Promise<Read> {

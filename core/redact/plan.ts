@@ -35,7 +35,12 @@ function assertDpi(dpi: number): void {
 }
 
 function assertRect(box: RedactionBox): void {
-  const { width, height } = box.rect;
+  const { x, y, width, height } = box.rect;
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    throw new RedactionGeometryError(
+      `The mark on page ${box.page} could not be placed, so nothing was changed.`
+    );
+  }
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
     throw new RedactionGeometryError(
       `The mark on page ${box.page} has no area (${width} x ${height} points) – ` +

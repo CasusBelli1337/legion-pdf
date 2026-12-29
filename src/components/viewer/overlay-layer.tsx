@@ -8,7 +8,7 @@
  */
 
 import { useSyncExternalStore } from 'react';
-import { pdfRectToLocalBox } from './page-geometry';
+import { pdfRectToLocalBox, shownTransform } from './page-geometry';
 import type { ViewerController } from './viewer-controller';
 import type { PageOverlayContext } from './viewer-types';
 
@@ -24,12 +24,13 @@ export function OverlayLayer({ page, controller }: OverlayLayerProps) {
 
   if (overlays.length === 0 || geometry === null || rect === null) return null;
 
+  const transform = shownTransform(geometry, rect);
   const context: PageOverlayContext = {
     page,
     rect,
     scale: geometry.scale,
     size: geometry.size,
-    toLocalBox: (pdfRect) => pdfRectToLocalBox(geometry.transform, pdfRect),
+    toLocalBox: (pdfRect) => pdfRectToLocalBox(transform, pdfRect),
   };
 
   return (

@@ -11,7 +11,6 @@
  * WHAT THE LANE MUST EXPORT from `src/features/select-copy/index.ts`:
  *   engineForDocument(document, docId) -> {
  *     classifyPage(page): Promise<PageClassification>,
- *     smartText(selection): Promise<string>,
  *     copyText(selection, onProgress): Promise<{ text, pages, lines, ... } | null>,
  *   }
  *   (preferred: WeakMap-cached per pdfjs document, so the selection menu and
@@ -27,9 +26,6 @@ import { withBlocks } from './text-layer-roles';
 import type { PageRoleMap } from './text-layer-roles';
 
 type ClassifyPage = (page: number) => Promise<PageClassification>;
-
-/** The lane's flowing-prose pass over a live DOM selection. */
-export type SmartText = (selection: unknown) => Promise<string>;
 
 /** What a whole-selection copy hands back: the text, and the counts it was checked against. */
 export interface CopiedSelection {
@@ -51,13 +47,11 @@ export type CopyText = (
 ) => Promise<CopiedSelection | null>;
 
 export interface Copier {
-  smartText: SmartText;
   copyText: CopyText;
 }
 
 interface LaneEngine {
   classifyPage?: ClassifyPage;
-  smartText?: SmartText;
   copyText?: CopyText;
 }
 
@@ -99,15 +93,13 @@ export async function loadPageClassifier(
   return engine.classifyPage.bind(engine);
 }
 
-/** Both copy passes for a document, or null when the lane cannot supply them. */
+/** The copy pass for a document, or null when the lane cannot supply it. */
 export async function loadCopier(
   document: PDFDocumentProxy,
   docId: string
 ): Promise<Copier | null> {
   const engine = await loadLaneEngine(document, docId);
-  if (engine === null) return null;
-  if (typeof engine.smartText !== 'function' || typeof engine.copyText !== 'function') return null;
-  return { smartText: engine.smartText.bind(engine), copyText: engine.copyText.bind(engine) };
+  return typeof engine?.copyText === 'function' ? { copyText: engine.copyText.bind(engine) } : null;
 }
 
 /** Roles keyed by the item index the text layer stamps onto each span. */

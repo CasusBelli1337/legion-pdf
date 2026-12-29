@@ -82,10 +82,15 @@ export class MainRasterBridge {
     }
     const requestId = randomUUID();
     this.drawing.set(requestId, job);
-    window.webContents.send(IPC.raster.request, {
-      ...job.request,
-      requestId,
-    } satisfies RasterRequest);
+    try {
+      window.webContents.send(IPC.raster.request, {
+        ...job.request,
+        requestId,
+      } satisfies RasterRequest);
+    } catch (error) {
+      this.drawing.delete(requestId);
+      job.reject(error instanceof Error ? error : new Error(String(error)));
+    }
   }
 
   private timeOldest(): void {
@@ -124,6 +129,14 @@ export class MainRasterBridge {
     }
     if (response.png === null || response.png.byteLength === 0) {
       job.reject(new Error('The page came back as an empty picture.'));
+      return;
+    }
+    if (job.request.redaction !== undefined && response.frame === undefined) {
+      job.reject(
+        new Error(
+          `The picture of page ${job.request.page} could not be verified, so nothing was changed.`
+        )
+      );
       return;
     }
     job.resolve(response);

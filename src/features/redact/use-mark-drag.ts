@@ -13,6 +13,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { PdfPoint, PdfRect, RedactionBox } from '@shared/types';
 import type { Box, ViewerApi } from '@renderer/components/viewer';
+import { useAppStore } from '@renderer/app/store';
+import { PAGE_NOT_REDRAWN, pageShown } from '@renderer/features/page-moves/pages-now';
+import type { PagesRead } from '@renderer/features/page-moves/pages-now';
 import { isDrawable, moveRect, rectFromCorners, resizeRect } from './mark-geometry';
 import type { ResizeHandle } from './mark-geometry';
 
@@ -21,9 +24,11 @@ export interface MarkPreview {
   rect: PdfRect;
 }
 
+/** `on` is what the page showed when the drag began (`pageShown`). */
 interface DrawDrag {
   mode: 'draw';
   page: number;
+  on: PagesRead;
   pageRect: Box;
   origin: PdfPoint;
 }
@@ -31,6 +36,7 @@ interface DrawDrag {
 interface EditDrag {
   mode: 'move' | 'resize';
   page: number;
+  on: PagesRead;
   pageRect: Box;
   origin: PdfPoint;
   id: string;
@@ -41,8 +47,8 @@ interface EditDrag {
 type Drag = DrawDrag | EditDrag;
 
 export interface MarkDragActions {
-  addMark(page: number, rect: PdfRect): void;
-  updateMark(id: string, rect: PdfRect): void;
+  addMark(page: number, rect: PdfRect, on: PagesRead): boolean;
+  updateMark(id: string, rect: PdfRect, on: PagesRead): boolean;
   selectMark(id: string | null): void;
 }
 
@@ -97,8 +103,12 @@ function useWindowDrag(api: ViewerApi | null, session: DragSession, actions: Mar
       setPreview(null);
       latest.current = null;
       if (rect === null || !isDrawable(rect)) return;
-      if (drag.mode === 'draw') actions.addMark(drag.page, rect);
-      else actions.updateMark(drag.id, rect);
+      // Undo can move the pages under a drag: what was drawn is then on no page in particular.
+      const made =
+        drag.mode === 'draw'
+          ? actions.addMark(drag.page, rect, drag.on)
+          : actions.updateMark(drag.id, rect, drag.on);
+      if (!made) useAppStore.getState().setNotice(PAGE_NOT_REDRAWN);
     };
 
     window.addEventListener('pointermove', onMove);
@@ -108,6 +118,13 @@ function useWindowDrag(api: ViewerApi | null, session: DragSession, actions: Mar
       window.removeEventListener('pointerup', onUp);
     };
   }, [actions, api, drag, latest, setDrag, setPreview]);
+}
+
+/** What the page shows, or null and a word in the footer: a press that does nothing says why. */
+function shownForDrag(api: ViewerApi | null, page: number): PagesRead | null {
+  const on = api === null ? null : pageShown(api.docId, page);
+  if (on === null) useAppStore.getState().setNotice(PAGE_NOT_REDRAWN);
+  return on;
 }
 
 type StartDrag = (drag: Drag, event: ReactPointerEvent) => void;
@@ -127,11 +144,12 @@ function useDragStarters(
   const beginDraw = useCallback(
     (page: number, pageRect: Box, event: ReactPointerEvent): void => {
       const origin = originAt(page, pageRect, event);
-      if (origin === null) return;
+      const on = shownForDrag(api, page);
+      if (on === null || origin === null) return;
       actions.selectMark(null);
-      start({ mode: 'draw', page, pageRect, origin }, event);
+      start({ mode: 'draw', on, page, pageRect, origin }, event);
     },
-    [actions, originAt, start]
+    [actions, api, originAt, start]
   );
 
   const beginEdit = useCallback(
@@ -143,12 +161,13 @@ function useDragStarters(
       event: ReactPointerEvent
     ): void => {
       const origin = originAt(mark.page, pageRect, event);
-      if (origin === null) return;
+      const on = shownForDrag(api, mark.page);
+      if (on === null || origin === null) return;
       actions.selectMark(mark.id);
       const { page, id, rect } = mark;
-      start({ mode, page, pageRect, origin, id, rect, handle }, event);
+      start({ mode, on, page, pageRect, origin, id, rect, handle }, event);
     },
-    [actions, originAt, start]
+    [actions, api, originAt, start]
   );
 
   return {

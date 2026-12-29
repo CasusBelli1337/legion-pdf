@@ -6,12 +6,13 @@
  * file that arrived with an edit history and an orphaned object.
  */
 
+import { applyWithFixture as applyRedactions } from '@core/redact/raster.testkit';
+import { nodeRenderPort } from '@core/ops/scrub-render.testkit';
 import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { addComment, removeComment } from '@core/comments';
 import { inspectTextAt, replaceText } from '@core/edit';
 import { makeTextPdf } from '@core/edit/edit-testkit';
-import { applyRedactions } from '@core/redact';
 import { fakePageRaster } from '@core/redact/raster.testkit';
 import { deletePages } from './delete-pages';
 import { flattenAnnotations } from './flatten';
@@ -110,6 +111,7 @@ describe('every save writes one revision and nothing unused', () => {
         verifyStrings: ['closing date'],
       },
       {
+        render: nodeRenderPort,
         rasterize: () =>
           Promise.resolve(
             fakePageRaster({ crop: { x: 0, y: 0, width: 400, height: 400 }, dpi: 72 })

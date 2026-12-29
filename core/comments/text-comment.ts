@@ -14,6 +14,7 @@
  * gets the same picture.
  */
 
+import { shownFrame } from '@core/page-frame';
 import { PDFHexString, PDFName, PDFString } from 'pdf-lib';
 import type { PDFContext, PDFDocument, PDFPage, PDFRef } from 'pdf-lib';
 import type { AddTextCommentOptions, CommentChangeDetail, OpResult, PdfRect } from '@shared/types';
@@ -61,7 +62,7 @@ function assertQuads(quads: readonly PdfRect[], page: PDFPage, pageNumber: numbe
   if (quads.length === 0) {
     throw new RangeError('Select the words the comment is about – nothing was selected.');
   }
-  const box = page.getCropBox();
+  const box = shownFrame(page).crop;
   for (const quad of quads) {
     if (!(quad.width > 0 && quad.height > 0)) {
       throw new RangeError(
@@ -85,7 +86,7 @@ function popupFor(context: PDFContext, page: PDFPage, rect: RectArray, parent: P
   const popup = context.obj({
     Type: 'Annot',
     Subtype: 'Popup',
-    Rect: popupRect(page.getCropBox(), corner),
+    Rect: popupRect(shownFrame(page).crop, corner),
     F: NOTE_FLAGS,
     Open: false,
     Parent: parent,

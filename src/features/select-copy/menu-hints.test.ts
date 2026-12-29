@@ -23,6 +23,7 @@ const QUAD = { x: 90, y: 600, width: 300, height: 12 };
 function payloadOf(over: Partial<SelectionPayload> = {}): SelectionPayload {
   return {
     docId: 'doc-1',
+    readOn: null,
     text: 'The motion should be denied.',
     cite: {
       basis: 'printed',
@@ -37,6 +38,7 @@ function payloadOf(over: Partial<SelectionPayload> = {}): SelectionPayload {
     count: { pages: 1, firstPage: 2, lastPage: 2, lines: 2, pagesWithoutText: [] },
     marksWithheld: false,
     unmarkedPages: [],
+    uncheckedPages: [],
     ...over,
   };
 }

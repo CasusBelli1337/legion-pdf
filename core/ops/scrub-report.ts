@@ -5,6 +5,7 @@
  * silently deleted, and the receipt never implies it is gone.
  */
 
+import { hidesPart } from '@core/page-frame';
 import { PDFArray, PDFDict, PDFName } from 'pdf-lib';
 import type { PDFDocument } from 'pdf-lib';
 import type { HiddenCategory } from '@shared/types';
@@ -53,11 +54,7 @@ function croppedPages(document: PDFDocument): string | null {
   const pages = document
     .getPages()
     .map((page, index) => ({ page, number: index + 1 }))
-    .filter(({ page }) => {
-      const media = page.getMediaBox();
-      const crop = page.getCropBox();
-      return crop.width < media.width - 0.5 || crop.height < media.height - 0.5;
-    })
+    .filter(({ page }) => hidesPart(page))
     .map(({ number }) => number);
   if (pages.length === 0) return null;
   return `On ${pagesPhrase(pages)} part of the page is cropped out of view. Anything drawn there is still in the file.`;

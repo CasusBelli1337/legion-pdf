@@ -14,6 +14,7 @@
  * picture is proved unchanged: until then the "before" must still draw.
  */
 
+import { PDFName } from 'pdf-lib';
 import type { PDFDocument, PDFObject, PDFRef } from 'pdf-lib';
 import { applyStreamEdits } from '../edit/remove-text-in-rect';
 import { editRemoving, type ShowEdit } from '../edit/rewrite-shows';
@@ -91,6 +92,8 @@ interface Cleaned {
   names: Set<string>;
   /** The page's stream objects as they were, to put back exactly. */
   originals: { ref: PDFRef; object: PDFObject | undefined }[];
+  /** The page's own list of them: a page that shared its streams was given copies. */
+  contents: PDFObject | undefined;
 }
 
 async function cleanPage(
@@ -108,6 +111,7 @@ async function cleanPage(
     ref: stream.ref,
     object: context.lookup(stream.ref),
   }));
+  const contents = before.page.node.get(PDFName.Contents);
   applyStreamEdits(before.page, before.joined, edits);
   const after = await readPage(document, pageNumber);
   proveRemoved({
@@ -129,13 +133,15 @@ async function cleanPage(
   };
   const faint = which.hiddenText ? faintOf(before.verdicts) : 0;
   const names = removedNames(before.verdicts, which);
-  return { pageNumber, before, counts, faint, names, originals };
+  return { pageNumber, before, counts, faint, names, originals, contents };
 }
 
 function putBack(document: PDFDocument, cleaned: Cleaned): void {
   for (const { ref, object } of cleaned.originals) {
     if (object !== undefined) document.context.assign(ref, object);
   }
+  if (cleaned.contents !== undefined)
+    cleaned.before.page.node.set(PDFName.Contents, cleaned.contents);
 }
 
 function changedPage(cleaned: Cleaned): ChangedPage {
@@ -144,7 +150,8 @@ function changedPage(cleaned: Cleaned): ChangedPage {
     pageNumber,
     original: before.joined.bytes,
     crop: before.crop,
-    rotation: before.page.getRotation().angle,
+    rotation: before.rotation,
+    userUnit: before.userUnit,
     specks: speckAreas(before.verdicts),
   };
 }

@@ -5,12 +5,14 @@ import type { HighlightModeDeps, SelectionLike } from './highlight-selection';
 
 const PAYLOAD: SelectionPayload = {
   docId: 'doc-1',
+  readOn: null,
   text: 'the witness was not present',
   cite: null,
   citeConfidence: 'low',
   count: { pages: 1, firstPage: 5, lastPage: 5, lines: 1, pagesWithoutText: [] },
   marksWithheld: false,
   unmarkedPages: [],
+  uncheckedPages: [],
   pages: [
     { page: 2, text: 'the witness was not present', quads: [{ x: 1, y: 2, width: 3, height: 4 }] },
   ],

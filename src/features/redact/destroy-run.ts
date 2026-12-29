@@ -9,12 +9,13 @@
  * that is on the run in the store.
  */
 
-import type { ProgressEvent, RedactionBox } from '@shared/types';
+import type { ProgressEvent } from '@shared/types';
 import { longJobWarning } from '@shared/size-limits';
 import { LONG_JOBS, pageCountOf } from '@renderer/features/organize/long-job';
 import { applyRedaction } from './apply-redaction';
 import type { RunEnd } from './apply-redaction';
 import { keepQuotingComments } from './disclosure-store';
+import type { MarkedVersion } from './marked-version';
 import { closeRedactConfirm, reportRedactProgress } from './redact-confirm-host';
 import { useRedactionStore, verifyStringsOf } from './redaction-store';
 
@@ -27,10 +28,11 @@ function streamProgressToDialog(docId: string): () => void {
 
 export async function destroyFromGate(
   docId: string,
-  marks: readonly RedactionBox[]
+  { marks, revision }: MarkedVersion
 ): Promise<RunEnd> {
   const request = {
     boxes: [...marks],
+    revision,
     verifyStrings: verifyStringsOf(marks),
     reOcr: useRedactionStore.getState().reOcr,
     keepQuotingComments: keepQuotingComments(),

@@ -1,13 +1,19 @@
-import { describe, expect, it, vi } from 'vitest';
-import { isViewerSelection, upgradeCopiedText } from './use-smart-copy';
-import type { ContainerLike, SelectionLike } from './use-smart-copy';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useAppStore } from '../../app/store';
+import { UncheckedCopyError } from '../../features/select-copy/copy-check';
+import { wholeDocument } from '../../lib/document-range';
+import type { Copier } from './page-classification';
+import { copyFromFile, isViewerSelection } from './use-smart-copy';
+import type { ContainerLike, CopyRequest, SelectionLike } from './use-smart-copy';
 
 /**
  * F-3. Ctrl+C used to be Chromium's native copy of the text layer, so an
  * attorney got the transcript with its per-line breaks and a broken hyphen
- * instead of the paragraph the right-click menu gives. Two decisions carry the
- * fix, and both are pinned here: whether the selection is even the document's,
- * and what happens when the engine cannot read it.
+ * instead of the paragraph the right-click menu gives. Pinned here: whether the
+ * selection is even the document's, and that nothing is copied which could not be
+ * read whole and checked.
  */
 
 const PAGE_TEXT = { id: 'span-in-page' };
@@ -49,57 +55,58 @@ describe('deciding whether a selection is the document', () => {
   });
 });
 
-describe('replacing what the native copy left on the clipboard', () => {
-  const FLOWING =
-    'Q. On transcript page one, did you review the trust instrument? ' +
-    'A. I did not read the whole document, only the signature page.';
-
-  it('writes the same flowing prose the menu Copy writes', async () => {
+describe('Ctrl+C on the pages', () => {
+  const RANGE = wholeDocument(1);
+  const counts = { pages: 1, firstPage: 1, lastPage: 1, lines: 2, pagesWithoutText: [] };
+  const run = (copyText: Copier['copyText'], over: Partial<CopyRequest> = {}) => {
     const writeText = vi.fn(async (): Promise<void> => undefined);
-    const landed = await upgradeCopiedText(() => Promise.resolve(FLOWING), {}, writeText);
-
-    expect(landed).toBe(true);
-    expect(writeText).toHaveBeenCalledWith(FLOWING);
-  });
-
-  /**
-   * The native copy has already run by this point, so leaving the clipboard
-   * untouched IS the fallback — the attorney keeps the raw text layer rather
-   * than an empty clipboard. Ctrl+C can never come out broken.
-   */
-  it('leaves the native copy in place when the engine throws', async () => {
+    const copier = Promise.resolve({ copyText });
+    const request = { copier, range: RANGE, docId: 'd', writeText, isLatest: () => true, ...over };
+    return { writeText, done: copyFromFile(request) };
+  };
+  beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const writeText = vi.fn(async (): Promise<void> => undefined);
-    const landed = await upgradeCopiedText(
-      () => Promise.reject(new Error('This page could not be classified.')),
-      {},
-      writeText
-    );
+    useAppStore.setState({ notice: null, error: null });
+  });
 
-    expect(landed).toBe(false);
+  it('writes the flowing prose the menu Copy writes, and says so', async () => {
+    const { writeText, done } = run(async () => ({ text: 'Q. Did you sign? A. Yes.', ...counts }));
+    expect(await done).toBe(true);
+    expect(writeText).toHaveBeenCalledWith('Q. Did you sign? A. Yes.');
+    expect(useAppStore.getState().notice).toBe('Copied page 1: 2 lines.');
+  });
+
+  // The browser's own copy used to stay on the clipboard here, hidden words and all.
+  it('writes nothing, and says why, when the page could not be checked for hidden text', async () => {
+    const { writeText, done } = run(() => Promise.reject(new UncheckedCopyError([3])));
+    expect(await done).toBe(false);
+    expect(writeText).not.toHaveBeenCalled();
+    expect(useAppStore.getState().error).toMatch(
+      /^Nothing was copied\. Page 3 could not be checked for text nobody can see/
+    );
+  });
+
+  it('writes nothing when the text cannot be read at all', async () => {
+    const { writeText, done } = run(async () => null, { copier: Promise.resolve(null) });
+    expect(await done).toBe(false);
+    expect(writeText).not.toHaveBeenCalled();
+    expect(useAppStore.getState().error).toMatch(/^Nothing was copied\./);
+  });
+
+  it('leaves the clipboard to a copy asked for later', async () => {
+    const { writeText, done } = run(async () => ({ text: 'early', ...counts }), {
+      isLatest: () => false,
+    });
+    expect(await done).toBe(false);
     expect(writeText).not.toHaveBeenCalled();
   });
+});
 
-  it('leaves the native copy in place rather than emptying the clipboard', async () => {
-    const writeText = vi.fn(async (): Promise<void> => undefined);
-    const landed = await upgradeCopiedText(() => Promise.resolve('   '), {}, writeText);
-
-    expect(landed).toBe(false);
-    expect(writeText).not.toHaveBeenCalled();
-  });
-
-  it('reads the selection before awaiting anything, so it cannot go stale', () => {
-    const seen: unknown[] = [];
-    const selection = selectionOf(PAGE_TEXT);
-    void upgradeCopiedText(
-      (given) => {
-        seen.push(given);
-        return Promise.resolve(FLOWING);
-      },
-      selection,
-      async () => undefined
-    );
-
-    expect(seen).toEqual([selection]);
-  });
+/** Drift guard: a copy in the pages never falls through to the browser's. */
+it('the listener stops the browser’s copy before anything can fail', () => {
+  const text = readFileSync(join(import.meta.dirname, 'use-smart-copy.ts'), 'utf8');
+  const body = text.slice(text.indexOf("=== 'leave') return;"));
+  expect(body.trimStart()).toMatch(/^=== 'leave'\) return;\s+event\.preventDefault\(\);/);
+  const pane = readFileSync(join(import.meta.dirname, 'reference-pane.tsx'), 'utf8');
+  expect(pane).toContain('useSmartCopy(view.document, session.id, scrollRef, false)');
 });

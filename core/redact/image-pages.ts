@@ -20,6 +20,7 @@
  * decisions is counted for the receipt.
  */
 
+import { visibleFrame, pinFrame } from '@core/page-frame';
 import { degrees } from 'pdf-lib';
 import type { PDFDocument, PDFPage, PDFRef } from 'pdf-lib';
 import type { PdfRect, RedactCarryOver } from '@shared/types';
@@ -75,15 +76,12 @@ async function addImagePage(
   raster: BurnedRaster
 ): Promise<PDFPage> {
   const sourcePage = source.getPage(raster.page - 1);
-  const media = sourcePage.getMediaBox();
-  const crop = sourcePage.getCropBox();
-  const rotation = sourcePage.getRotation().angle;
+  const frame = visibleFrame(sourcePage);
+  const { media, crop, rotation } = frame;
   assertRasterMatchesPage(raster.page, rotation, crop, raster.widthPx, raster.heightPx);
 
   const page = rebuilt.addPage([media.width, media.height]);
-  page.setMediaBox(media.x, media.y, media.width, media.height);
-  page.setCropBox(crop.x, crop.y, crop.width, crop.height);
-  page.setRotation(degrees(rotation));
+  pinFrame(page, frame);
 
   const image = await rebuilt.embedPng(raster.png);
   // Compressed now rather than at save: pdf-lib otherwise keeps every page's

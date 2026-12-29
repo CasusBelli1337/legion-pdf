@@ -85,7 +85,7 @@ import type {
   RasterRequest,
   RasterResponse,
   RecentFile,
-  RedactApplyOptions,
+  RedactRequest,
   RedactReportRequest,
   RedactVerifyResult,
   RemoveCommentOptions,
@@ -220,7 +220,7 @@ export interface OcrBridge {
 
 export interface RedactBridge {
   /** Destroys content. Always followed by a forced Save As in the UI. */
-  apply(docId: string, options: RedactApplyOptions): Promise<OpResult<RedactVerifyResult>>;
+  apply(docId: string, options: RedactRequest): Promise<OpResult<RedactVerifyResult>>;
   verify(docId: string, strings: string[]): Promise<RedactVerifyResult>;
   saveReport(request: RedactReportRequest): Promise<SaveResult | null>;
 }

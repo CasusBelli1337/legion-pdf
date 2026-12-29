@@ -172,3 +172,15 @@ describe('a signed PDF that is also password-protected', () => {
     expect((await signatureStatus(store.bytes(session.id))).removed).toBeNull();
   });
 });
+
+it('names the page an edit rewrote, and no more, when a signature comes off another page', async () => {
+  const news: unknown[] = [];
+  const watched = new DocStore({
+    recentFilePath: join(workDir, 'state', 'recent.json'),
+    onPagesMoved: (_docId, what) => news.push(what),
+  });
+  const { id } = await watched.openFile(signedPath);
+  await watched.setBytes(id, await edited(signed), undefined, undefined, undefined, [1]);
+  await watched.setBytes(id, await edited(watched.bytes(id)), undefined, undefined, undefined, [1]);
+  expect(news).toEqual([{ changed: [1] }, { changed: [1] }]);
+});

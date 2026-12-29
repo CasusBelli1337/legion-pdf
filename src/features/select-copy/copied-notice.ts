@@ -24,21 +24,19 @@ export function sayCopied(payload: Copied, withCite = false): void {
   useAppStore.getState().setNotice(copiedLine(payload, withCite), payload.docId);
 }
 
-/** Ctrl+C with the menu up. A copy out of the source-label box is that box's own. */
-export function useCopyShortcut(
-  payload: SelectionPayload | null | undefined,
-  onClose: (() => void) | undefined
-): void {
-  const latest = useRef({ payload, onClose });
+/**
+ * Ctrl+C with the menu up closes it; the viewer's own copy says what it did, or that it
+ * did nothing. A copy out of the source-label box is that box's own.
+ */
+export function useCopyShortcut(onClose: (() => void) | undefined): void {
+  const latest = useRef(onClose);
   useEffect(() => {
-    latest.current = { payload, onClose };
+    latest.current = onClose;
   });
   useEffect(() => {
     const onCopy = (event: ClipboardEvent): void => {
       if (isEditable(event.target)) return;
-      const now = latest.current;
-      if (now.payload != null) sayCopied(now.payload);
-      now.onClose?.();
+      latest.current?.();
     };
     // After the viewer's own copy handler: closing hands the browser's selection back.
     globalThis.document.addEventListener('copy', onCopy);

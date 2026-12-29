@@ -5,6 +5,8 @@ document: `src/lib/glyphs/document-text.ts` (`documentTextOf(pdfjsDocument)`).
 Find highlights, search-and-redact marks and the selection menu's Redact,
 Highlight and Comment all take their boxes from it, so they cannot disagree.
 
+Page boundaries and rotation follow [the visible page](../ARCHITECTURE.md#visible-page-seamvisible-frame) for both placement and the saved redaction proof.
+
 ## How a box is made
 
 1. `glyph-walk.ts` walks pdfjs' operator list for the page and places every

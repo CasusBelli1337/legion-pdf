@@ -10,13 +10,15 @@
  * (core/edit: the content stream and the fonts' widths, no pdfjs), and each of
  * its letters must be covered. Two engines have to agree before a pixel is
  * painted. A hit this reader cannot find (a font it cannot decode, text inside
- * a reusable graphic) is counted, not guessed at – the ink proof still runs.
+ * a reusable graphic) is counted, not guessed at – the ink proof still runs. But
+ * when it reads the marked words somewhere else on the page, and other words
+ * under the hit's own boxes, the hit is from another page: that is refused.
  */
 
+import { visibleFrame } from '@core/page-frame';
 import type { PdfRect, RedactApplyOptions, RedactionBox, TextMatch } from '@shared/types';
 import { fold } from '@shared/text-fold';
-import { readPageText } from '@core/edit';
-import type { PlacedGlyph } from '@core/edit';
+import { readPageText, type PlacedGlyph } from '@core/edit';
 import { decoderFor } from '@core/edit/inspect-text';
 import { loadPdf } from '@core/ops';
 import { throwIfTooLarge } from '@core/streams/decode-capped';
@@ -53,6 +55,8 @@ interface Shortfall {
   outside: number;
   /** True when the mark does not say where its text is and the text was not found on the page. */
   unplaced?: boolean;
+  /** True when the hit's boxes do not spell its text, and the text is elsewhere on the page. */
+  elsewhere?: boolean;
 }
 
 function problemOf(first: Shortfall): string {
@@ -61,6 +65,9 @@ function problemOf(first: Shortfall): string {
       `on page ${first.page} the mark for "${first.text}" does not say where that text is, ` +
       'and the text could not be found on the page to check it'
     );
+  }
+  if (first.elsewhere === true) {
+    return `Legion PDF could not confirm that the mark on page ${first.page} covers "${first.text}"`;
   }
   const points = Math.max(1, Math.round(first.outside));
   return (
@@ -77,7 +84,8 @@ function messageFor(shortfalls: readonly Shortfall[]): string {
     more > 0 ? `, and ${more} more ${more === 1 ? 'mark has' : 'marks have'} the same problem` : '';
   return (
     `The redaction was NOT applied: ${where}${others}. The original document was not changed. ` +
-    'Make the mark larger, or delete it and draw a box over the text by hand, then apply again.'
+    (first?.elsewhere === true ? 'Delete the mark' : 'Make the mark larger, or delete it') +
+    ' and draw a box over the text by hand, then apply again.'
   );
 }
 
@@ -156,13 +164,13 @@ interface PageLetters {
   text: string;
   glyphAt: number[];
   /** The page's visible box; text wholly outside it is not in any picture of the page. */
-  crop: PdfRect | null;
+  crop: PdfRect;
 }
 
 function lettersOfPage(
   glyphs: PlacedGlyph[],
   decode: (glyph: PlacedGlyph) => string,
-  crop: PdfRect | null
+  crop: PdfRect
 ): PageLetters {
   let text = '';
   const glyphAt: number[] = [];
@@ -202,13 +210,60 @@ function locate(page: PageLetters, match: TextMatch, marks: readonly PdfRect[]):
   return found.length > 0 ? found : offPage;
 }
 
+/**
+ * The hit's words are on this page, whole and readable, and what is drawn in the
+ * hit's own boxes is something else. A hit that is only unreadable to this
+ * reader never looks like this: it finds the words nowhere.
+ */
+function isElsewhere(page: PageLetters, match: TextMatch): boolean {
+  const term = plain(lettersOf(match.text));
+  if (match.quads.length === 0 || !plain(page.text).includes(term)) return false;
+  const lines = match.quads.map((quad) => plain(lettersIn(page, quad)));
+  return /[\p{L}\p{N}]{2}/u.test(lines.join('')) && !spells(lines, term);
+}
+
+function plain(text: string): string {
+  return text.replace(/[^\p{L}\p{N}]/gu, '');
+}
+
+/** What is drawn in one of the hit's boxes, from left to right, whatever order the file stores it in. */
+function lettersIn({ text, glyphs, glyphAt }: PageLetters, quad: PdfRect): string {
+  return glyphAt
+    .map((index, at) => ({ glyph: glyphs[index], letter: text[at] ?? '' }))
+    .filter(({ glyph }) => glyph !== undefined && centreInside(glyph.box, quad))
+    .sort((a, b) =>
+      Math.abs(Math.sin(a.glyph?.angle ?? 0)) > 0.02
+        ? 0
+        : (a.glyph?.box.x ?? 0) - (b.glyph?.box.x ?? 0)
+    )
+    .map(({ letter }) => letter)
+    .join('');
+}
+
+/**
+ * The boxes of a hit follow the term: read one after the other they spell it,
+ * even when the file stores its second line first or breaks it with a hyphen. A
+ * box may catch one letter of the word beside it, at either end.
+ */
+function spells(lines: readonly string[], term: string): boolean {
+  let reached = new Set([0]);
+  for (const line of lines) {
+    const readings = [line, line.slice(1), line.slice(0, -1), line.slice(1, -1)];
+    const next = new Set<number>();
+    for (const at of reached)
+      for (const reading of readings)
+        if (term.startsWith(reading, at)) next.add(at + reading.length);
+    reached = next;
+  }
+  return reached.has(term.length);
+}
+
 function isOffPageGlyph(page: PageLetters, glyph: PlacedGlyph | undefined): boolean {
-  return glyph !== undefined && page.crop !== null && !intersects(glyph.box, page.crop);
+  return glyph !== undefined && !intersects(glyph.box, page.crop);
 }
 
 function isOffPage(page: PageLetters, index: number): boolean {
-  const glyph = page.glyphs[index];
-  return glyph !== undefined && page.crop !== null && !intersects(glyph.box, page.crop);
+  return isOffPageGlyph(page, page.glyphs[index]);
 }
 
 function hitsOnPage(boxes: readonly RedactionBox[], page: number): TextMatch[] {
@@ -243,6 +298,12 @@ function instanceOf(page: number, letters: PageLetters | null, match: TextMatch,
   return { glyphs, instance: { page, text: match.text, quads, others, located, turned } };
 }
 
+/** Why a hit the second reader did not find may not be left to the ink proof; null when it may. */
+function misplacement(letters: PageLetters | null, match: TextMatch): Partial<Shortfall> | null {
+  if (match.quads.length === 0) return { unplaced: true };
+  return letters !== null && isElsewhere(letters, match) ? { elsewhere: true } : null;
+}
+
 function provePage(
   out: PageProof,
   page: number,
@@ -253,8 +314,9 @@ function provePage(
   for (const match of hits) {
     const places = letters === null ? [] : locate(letters, match, marks);
     const { glyphs, instance } = instanceOf(page, letters, match, [...new Set(places.flat())]);
-    if (!instance.located && match.quads.length === 0) {
-      out.shortfalls.push({ page, text: match.text, outside: 0, unplaced: true });
+    const misplaced = instance.located ? null : misplacement(letters, match);
+    if (misplaced !== null) {
+      out.shortfalls.push({ page, text: match.text, outside: 0, ...misplaced });
       continue;
     }
     const onPage = glyphs.filter((glyph) => letters === null || !isOffPageGlyph(letters, glyph));
@@ -278,9 +340,10 @@ async function lettersOn(
   document: Awaited<ReturnType<typeof loadPdf>>,
   page: number
 ): Promise<PageLetters | null> {
+  const { crop } = visibleFrame(document.getPage(page - 1));
   try {
     const text = await readPageText(document, page);
-    return lettersOfPage(text.glyphs, decoderFor(text.codecs), text.page.getCropBox());
+    return lettersOfPage(text.glyphs, decoderFor(text.codecs), crop);
   } catch (error) {
     throwIfTooLarge(error);
     // A page this reader cannot parse proves nothing either way; the ink proof still runs.

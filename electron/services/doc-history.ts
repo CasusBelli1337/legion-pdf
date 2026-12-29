@@ -13,6 +13,7 @@
  */
 
 import type { PageMap, UndoState } from '@shared/types';
+import { bothTouched, type Touched } from './page-ledger';
 
 /** Snapshots kept per document, oldest dropped first. */
 export const UNDO_DEPTH = 10;
@@ -56,6 +57,8 @@ export interface HistoryEntry {
    * change can announce the same move run backwards.
    */
   pageMap?: PageMap;
+  /** The pages whose content the change across this boundary rewrote (page-ledger.ts). */
+  touched: Touched;
 }
 
 export class DocumentHistory {
@@ -78,7 +81,7 @@ export class DocumentHistory {
    * mutation making the replacement. A new edit invalidates the redo stack:
    * those versions can no longer be reached from here.
    */
-  record(priorBytes: Uint8Array, tag?: string, pageMap?: PageMap): void {
+  record(priorBytes: Uint8Array, tag?: string, pageMap?: PageMap, touched: Touched = 'all'): void {
     if (priorBytes.byteLength === 0) throw new EmptySnapshotError('record');
     // Undone all the way down, so what was lost lies behind a point nobody can go back past.
     if (this.past.length === 0) this.lostMark = undefined;
@@ -86,11 +89,18 @@ export class DocumentHistory {
       bytes: priorBytes,
       tag,
       mark: this.nextMark++,
+      touched,
       ...(pageMap === undefined ? {} : { pageMap }),
     });
     if (this.past.length > this.depth) this.past.shift();
     this.future.length = 0;
     this.dropOverBudget();
+  }
+
+  /** A change that finishes the latest step: undoing it takes back what both did. */
+  join(touched: Touched): void {
+    const top = this.past.at(-1);
+    if (top !== undefined) top.touched = bothTouched(top.touched, touched);
   }
 
   /** Lets the oldest versions go until the rest fit, but never the latest one. */
@@ -171,6 +181,7 @@ export class DocumentHistory {
       bytes: currentBytes,
       tag: restored.tag,
       mark: restored.mark,
+      touched: restored.touched,
       ...(restored.pageMap === undefined ? {} : { pageMap: restored.pageMap }),
     });
     return restored;

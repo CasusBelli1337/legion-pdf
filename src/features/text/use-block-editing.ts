@@ -11,13 +11,18 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DocumentSession, PdfPoint, TextEditBlock, WordCopy } from '@shared/types';
+import { spanOverlaps } from '@shared/unseen-text';
 import { rememberCopies } from '@renderer/features/copies';
 import type { StampRunner } from '@renderer/features/stamps/use-stamp-runner';
+import { marksOf, useRedactionStore } from '@renderer/features/redact/redaction-store';
 import { describeError } from '@renderer/lib/describe-error';
 import { NOTHING_TO_EDIT, editReceipt, openingNote, planNote, type EditNote } from './edit-notes';
 
 /** How long after the last keystroke the plan is refreshed. */
 const DRY_RUN_DELAY_MS = 300;
+
+const UNDER_A_MARK =
+  'This paragraph has a redaction mark on it. Apply or remove the mark, then edit the text.';
 
 export type BlockPhase = 'idle' | 'opening' | 'typing' | 'saving';
 
@@ -62,11 +67,24 @@ function useDryRun(docId: string, open: Open | null, setNote: (note: EditNote) =
 
 type Opened = { block: TextEditBlock; note: EditNote } | { block: null; note: EditNote };
 
+/** The box would put the whole paragraph on screen again, though only one word of it is marked. */
+function touchesMark(docId: string, { page, rect, text }: TextEditBlock): boolean {
+  const { x, y, width, height } = rect;
+  const span = { x, y, width, size: height, characters: text.length };
+  const marks = marksOf(useRedactionStore.getState(), docId).filter((mark) => mark.page === page);
+  return spanOverlaps(
+    span,
+    marks.map((mark) => mark.rect)
+  );
+}
+
 /** Asks the engine what paragraph sits under the click. Never throws. */
-async function inspectAt(docId: string, page: number, at: PdfPoint): Promise<Opened> {
+export async function inspectAt(docId: string, page: number, at: PdfPoint): Promise<Opened> {
   try {
     const block = await window.librarius.edit.inspect(docId, { page, at });
     if (block === null) return { block: null, note: { kind: 'warn', text: NOTHING_TO_EDIT } };
+    if (touchesMark(docId, block))
+      return { block: null, note: { kind: 'warn', text: UNDER_A_MARK } };
     return { block, note: openingNote(block) };
   } catch (error) {
     return { block: null, note: { kind: 'error', text: describeError(error) } };

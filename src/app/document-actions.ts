@@ -14,6 +14,7 @@ import { commitFormValuesFor } from '../features/forms/save-filling';
 import { adoptOpened } from '../features/convert/adopt-opened';
 import { clearedToCarry } from '../features/leave/carry-gate';
 import { clearedToLeave } from '../features/redact/leave-guard';
+import { samePath } from '../lib/same-path';
 import { whenSettled } from './document-work';
 import { hasUnsavedWork, saveForExit, unsavedWorkOf } from './exit-actions';
 import { openingLine, setOpening } from './opening';
@@ -35,16 +36,6 @@ export async function openDialog(): Promise<void> {
   } finally {
     dialogIsOpen = false;
   }
-}
-
-/**
- * Windows paths: case does not distinguish two files, and either slash reaches
- * the same one. Comparing the raw strings would open `C:\Matters\Dep.pdf` a
- * second time because Explorer sent it as `C:/Matters/dep.pdf`.
- */
-function samePath(left: string, right: string): boolean {
-  const flatten = (path: string): string => path.replace(/\\/g, '/').toLowerCase();
-  return flatten(left) === flatten(right);
 }
 
 export interface OpenDecision {

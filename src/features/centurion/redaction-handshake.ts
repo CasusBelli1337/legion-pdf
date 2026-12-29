@@ -17,6 +17,7 @@ import { countMarks } from '@shared/redaction-count';
 import type { ViewerApi } from '@renderer/components/viewer';
 // Deep import on purpose: the redaction lane's public surface is its panel, and
 // the marks store is the seam this handshake was designed against.
+import { pagesLoaded } from '@renderer/features/page-moves/pages-now';
 import { useRedactionStore } from '@renderer/features/redact/redaction-store';
 
 export interface MarkOutcome {
@@ -30,6 +31,9 @@ export interface MarkOutcome {
   /** The sentence quoted back to Centurion and shown on the card. */
   detail: string;
 }
+
+const CHANGED_WHILE_MARKING =
+  'The document changed while its text was being searched. Marks already made have moved with their pages; ask again for the rest.';
 
 const NOTHING_DESTROYED =
   'Nothing has been destroyed: the marks are in the Redact panel for review, and the redaction is applied only from there, by hand.';
@@ -65,6 +69,8 @@ export async function markSuggestedTerms(
 
   const missing: string[] = [];
   let termsFound = 0;
+  const foundOn = pagesLoaded(api.docId);
+  if (foundOn === null) throw new Error(CHANGED_WHILE_MARKING);
   for (const term of terms) {
     const matches = await api.findText(term.text);
     if (matches.length === 0) {
@@ -72,7 +78,8 @@ export async function markSuggestedTerms(
       continue;
     }
     termsFound += 1;
-    useRedactionStore.getState().markMatches(matches);
+    if (!useRedactionStore.getState().markMatches(matches, foundOn))
+      throw new Error(CHANGED_WHILE_MARKING);
   }
 
   const counted = {

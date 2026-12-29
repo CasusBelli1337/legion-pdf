@@ -9,6 +9,7 @@ import { whenSettled } from '@renderer/app/document-work';
 import { writeTypedAnswers } from '@renderer/features/forms/save-filling';
 import { applyRedaction } from './apply-redaction';
 import { keepQuotingComments, prepareDisclosure } from './disclosure-store';
+import { markedVersionOf } from './marked-version';
 import { askToDestroy } from './redact-confirm-host';
 import { withDestroyConsent } from './redact-consent';
 import { useRedactionStore, verifyStringsOf } from './redaction-store';
@@ -16,18 +17,23 @@ import { useRedactionStore, verifyStringsOf } from './redaction-store';
 /** True when the attorney confirmed and the run was started. */
 export async function confirmAndApply(docId: string): Promise<boolean> {
   await whenSettled(docId, 'redacting');
-  const { docId: markedDocId, marks, reOcr } = useRedactionStore.getState();
-  if (markedDocId !== docId || marks.length === 0) return false;
+  const drawn = markedVersionOf(docId).marks.length;
+  if (drawn === 0) return false;
   // Answers typed into a form but not saved yet go into the file first: the
   // redacted copy is built from the file, and the check for where else a
   // marked term lives must see what the attorney typed.
   await writeTypedAnswers(docId);
+  const { marks, revision } = markedVersionOf(docId);
+  // An answer written under a mark cleared it, and the strip above the page says so: a
+  // copy made now would leave readable what the attorney had marked.
+  if (marks.length < drawn) return false;
   void prepareDisclosure(docId, marks);
   return withDestroyConsent(marks, askToDestroy, () => {
     void applyRedaction(docId, {
-      boxes: marks,
+      boxes: [...marks],
+      revision,
       verifyStrings: verifyStringsOf(marks),
-      reOcr,
+      reOcr: useRedactionStore.getState().reOcr,
       keepQuotingComments: keepQuotingComments(),
     });
   });

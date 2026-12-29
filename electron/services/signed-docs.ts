@@ -42,7 +42,9 @@ export async function settleSignatures(
   const result = await removeSignatures(next);
   const removal = removalOf(unlocked ? { ...result.detail, unlocked } : result.detail);
   // Once removed, later edits still descend from a document that was signed.
-  const earlier = previous === null ? null : (known.get(previous)?.removed ?? null);
+  // And bytes settled once are not asked twice: a redaction settles them before it proves them.
+  const ancestor = previous ?? next;
+  const earlier = known.get(ancestor)?.removed ?? null;
   known.set(result.bytes, { signatures: [], removed: removal ?? earlier });
   return result.bytes;
 }

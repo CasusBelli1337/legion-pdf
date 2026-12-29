@@ -18,7 +18,6 @@ const ON_SCREEN: DocumentRange = {
 function situation(over: Partial<CopySituation>): CopySituation {
   return {
     held: null,
-    onScreen: null,
     inPages: false,
     elsewhere: false,
     fromTextBox: false,
@@ -28,7 +27,7 @@ function situation(over: Partial<CopySituation>): CopySituation {
 
 describe('what Ctrl+C does', () => {
   it('reads the file when the selection runs past the pages on screen', () => {
-    const selectAll = situation({ held: wholeDocument(500), onScreen: ON_SCREEN, inPages: true });
+    const selectAll = situation({ held: wholeDocument(500), inPages: true });
     expect(copyPlan(selectAll)).toBe('read-file');
   });
 
@@ -36,10 +35,9 @@ describe('what Ctrl+C does', () => {
     expect(copyPlan(situation({ held: ON_SCREEN }))).toBe('read-file');
   });
 
-  it('lets the browser copy first when every selected word is on screen', () => {
-    const short = situation({ held: ON_SCREEN, onScreen: ON_SCREEN, inPages: true });
-    expect(copyPlan(short)).toBe('upgrade');
-    expect(copyPlan(situation({ onScreen: ON_SCREEN, inPages: true }))).toBe('upgrade');
+  it('reads it for a short selection too: the browser copies words nobody can see', () => {
+    expect(copyPlan(situation({ held: ON_SCREEN, inPages: true }))).toBe('read-file');
+    expect(copyPlan(situation({ inPages: true }))).toBe('read-file');
   });
 
   it('leaves a copy from a panel or a text box alone, whatever the document has selected', () => {

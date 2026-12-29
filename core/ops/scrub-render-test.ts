@@ -78,8 +78,9 @@ async function pendingFor(
     book.set(pageNumber, content, null);
     return null;
   }
-  const rotation = reading.page.getRotation().angle;
+  const rotation = reading.rotation;
   const trial = startTrial(atoms, reading.crop, rotation, speckAreas(reading.verdicts));
+  trial.scale = (SCREEN_DPI / 72) * reading.userUnit;
   return { pageNumber, content, verdicts: reading.verdicts, trial };
 }
 

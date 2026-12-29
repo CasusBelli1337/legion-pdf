@@ -60,6 +60,7 @@ export class RedactionUnprovenError extends Error {
 }
 
 export interface PageFrame {
+  userUnit?: number;
   rotation: number;
   crop: PdfRect;
 }
@@ -242,7 +243,14 @@ export function assertNoInkOutsideMarks(
   const toPixels = (rect: PdfRect): PixelRect | null => {
     if (rect.width <= 0 || rect.height <= 0) return null;
     try {
-      return pdfRectToPixels(rect, frame.rotation, frame.crop, image.widthPx, image.heightPx);
+      return pdfRectToPixels(
+        rect,
+        frame.rotation,
+        frame.crop,
+        image.widthPx,
+        image.heightPx,
+        (dpi / 72) * (frame.userUnit ?? 1)
+      );
     } catch {
       // A box wholly off the page has no pixels to look at.
       return null;
