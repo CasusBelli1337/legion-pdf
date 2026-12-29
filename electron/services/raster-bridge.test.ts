@@ -146,3 +146,31 @@ it('refuses a picture for a redaction that does not say how it was drawn', async
   await expect(told).resolves.toMatchObject({ frame });
   await expect(silent).rejects.toThrow(/page 2/);
 });
+
+it('releases a stale picture’s slot and stops retrying a window that stays behind', async () => {
+  const raster = bridge(1);
+  const request = { ...page(1), revision: 3 };
+  const stopped = expect(raster.request(request)).rejects.toThrow(/still updating/);
+  const second = raster.request(page(2));
+  const refuse = (sent: RasterRequest) =>
+    respond({
+      requestId: sent.requestId,
+      png: null,
+      widthPx: 0,
+      heightPx: 0,
+      revisionMismatch: true,
+    });
+  refuse(sent[0]!);
+  drawn(2);
+  await second;
+  for (let index = 2; index < 50; index++) {
+    await vi.advanceTimersByTimeAsync(100);
+    const next = sent[index];
+    if (!next) break;
+    expect(next).toMatchObject(request);
+    refuse(next);
+  }
+  await stopped;
+  expect(sent.length).toBeGreaterThan(2);
+  expect(vi.getTimerCount()).toBe(0);
+});

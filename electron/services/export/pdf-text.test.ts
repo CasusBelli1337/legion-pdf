@@ -81,3 +81,18 @@ describe('openPdfText', () => {
     }
   });
 });
+
+describe('the font folder handed to pdfjs', () => {
+  // Up to 0.10.2 the folder ended in the system's own separator, so on Windows every
+  // plain-text export stopped with "Invalid factory url ... must include trailing slash".
+  it('ends in a forward slash on Windows and everywhere else', async () => {
+    const { fontFolderUrl } = await import('./pdf-text');
+    const windows =
+      'C:\\Users\\a\\Legion PDF\\resources\\app.asar\\node_modules\\pdfjs-dist\\standard_fonts';
+    expect(fontFolderUrl(windows)).toBe(`${windows}/`);
+    expect(fontFolderUrl('/opt/app/node_modules/pdfjs-dist/standard_fonts')).toMatch(
+      /standard_fonts\/$/
+    );
+    expect(fontFolderUrl('/already/slashed/')).toBe('/already/slashed/');
+  });
+});

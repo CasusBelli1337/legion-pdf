@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { PageNotReadyError } from '@shared/page-revision';
 import { picturePagesOf } from '@core/export';
 import type { OcrDetectResult, PageLayout } from '@shared/types';
 import { exportPlan, planLines } from './export-plan';
@@ -251,4 +252,19 @@ describe('exportPlan', () => {
       '1 scanned page is an attachment (an exhibit, an envelope). It will be kept as a picture of the page; export it on its own to get its words.'
     );
   });
+});
+
+it('stops a preview on a stale window instead of skipping every page in turn', async () => {
+  const requestLayout = vi.fn(async () => {
+    throw new PageNotReadyError();
+  });
+  const plan = exportPlan({
+    format: 'docx',
+    pages: [1, 2],
+    bytes: new Uint8Array([1]),
+    detect: detected([1], 2),
+    requestLayout,
+  });
+  await expect(plan).rejects.toThrow(/still updating/);
+  expect(requestLayout).toHaveBeenCalledOnce();
 });

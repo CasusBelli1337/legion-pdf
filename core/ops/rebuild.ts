@@ -10,8 +10,7 @@
  */
 
 import type { PDFDocument } from 'pdf-lib';
-import type { BookmarkNode } from '@shared/types';
-import { readOutline } from './bookmarks-read';
+import { readOutline, type OutlineNode } from './bookmarks-read';
 import { writeOutline } from './bookmarks-write';
 import { copyPagesWithForm } from './form-carry';
 import { createPdf, type ProgressReporter } from './pdf-io';
@@ -26,20 +25,27 @@ import { countOf } from '@shared/plural';
  * because its heading page went away.
  */
 export function remapBookmarks(
-  tree: readonly BookmarkNode[],
-  pageMap: ReadonlyMap<number, number>
-): BookmarkNode[] {
-  const remapped: BookmarkNode[] = [];
-  for (const node of tree) {
-    const children = remapBookmarks(node.children, pageMap);
-    const page = pageMap.get(node.page);
-    if (page === undefined) {
-      remapped.push(...children);
-      continue;
+  tree: readonly OutlineNode[],
+  pageMap: ReadonlyMap<number, number> | undefined,
+  unknownTargets: 'keep' | ((count: number) => void) = 'keep'
+): OutlineNode[] {
+  let omitted = 0;
+  function visit(node: OutlineNode): OutlineNode[] {
+    const children = node.children.flatMap(visit);
+    if (node.noTarget) {
+      if (unknownTargets === 'keep') return [{ ...node, children }];
+      if (node.unresolved) {
+        omitted += 1;
+        return children;
+      }
+      return children.length ? [{ ...node, children }] : [];
     }
-    remapped.push({ title: node.title, page, children });
+    const page = pageMap === undefined ? node.page : pageMap.get(node.page);
+    return page === undefined ? children : [{ title: node.title, page, children }];
   }
-  return remapped;
+  const kept = tree.flatMap(visit);
+  if (omitted > 0 && unknownTargets !== 'keep') unknownTargets(omitted);
+  return kept;
 }
 
 /** old 1-based page → new 1-based position, first occurrence wins. */
@@ -94,7 +100,18 @@ export async function rebuildFromPages(
       `Rebuilding produced ${countOf(rebuilt.getPageCount(), 'page')} instead of ${pages.length}.`
     );
   }
-  writeOutline(rebuilt, remapBookmarks(readOutline(source), pageMapFor(pages)));
   const note = leftOut ? isolationNote(sourcePagesOf(pages, settled.isolatedPages)) : null;
-  return { document: rebuilt, notes: note === null ? [] : [note] };
+  const notes = note === null ? [] : [note];
+  const report = (count: number): void => {
+    // A web address, or a page that cannot be told: nothing says it belongs to a page that stays.
+    const why = count === 1 ? 'it does not lead' : 'they do not lead';
+    notes.push(
+      `${countOf(count, 'bookmark')} ${count === 1 ? 'was' : 'were'} left out because ${why} to a page of this document.`
+    );
+  };
+  writeOutline(
+    rebuilt,
+    remapBookmarks(readOutline(source), pageMapFor(pages), leftOut ? report : 'keep')
+  );
+  return { document: rebuilt, notes };
 }

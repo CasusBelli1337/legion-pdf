@@ -6,6 +6,7 @@
  * agrees on.
  */
 
+import { windowCanvas, type CanvasMaker, type Surface } from './picture-canvas';
 import type { RasterizedImage } from './extract-page-layout';
 import { darkOfColour } from './scan-ink';
 import { isPageSized, scanRulesOf } from './scan-rules';
@@ -62,11 +63,6 @@ function expandToRgba(image: PixelImage): Uint8ClampedArray | null {
   return null;
 }
 
-async function toPng(canvas: OffscreenCanvas): Promise<Uint8Array> {
-  const blob = await canvas.convertToBlob({ type: 'image/png' });
-  return new Uint8Array(await blob.arrayBuffer());
-}
-
 /** True for an image `rasterizeImageObject` can draw: the two must never disagree about a page. */
 function readable(value: unknown): value is PixelImage {
   if (!isPixelImage(value) || value.width < 1 || value.height < 1) return false;
@@ -90,22 +86,33 @@ export function measureImageObject(value: unknown): Promise<RasterizedImage | nu
 }
 
 /** PNG bytes for a pdfjs image object, or null when it is not one this can read. */
-export async function rasterizeImageObject(value: unknown): Promise<RasterizedImage | null> {
+export async function rasterizeImageObject(
+  value: unknown,
+  make: CanvasMaker = windowCanvas
+): Promise<RasterizedImage | null> {
   if (!readable(value)) return null;
-  const canvas = new OffscreenCanvas(value.width, value.height);
-  const context = canvas.getContext('2d');
-  if (context === null) return null;
+  const surface = make(value.width, value.height);
+  if (surface === null) return null;
+  try {
+    return await drawnImage(value, surface);
+  } finally {
+    surface.close();
+  }
+}
+
+async function drawnImage(value: PixelImage, surface: Surface): Promise<RasterizedImage | null> {
+  const { context } = surface;
   if (value.bitmap !== undefined && value.bitmap !== null) {
     context.drawImage(value.bitmap as CanvasImageSource, 0, 0);
   } else {
     const rgba = expandToRgba(value);
     if (rgba === null) return null;
-    const pixels = new ImageData(value.width, value.height);
+    const pixels = context.createImageData(value.width, value.height);
     pixels.data.set(rgba);
     context.putImageData(pixels, 0, 0);
   }
   const { width, height } = value;
-  const png = await toPng(canvas);
+  const png = await surface.png();
   if (!isPageSized(width, height)) return { png, widthPx: width, heightPx: height };
   const drawn = context.getImageData(0, 0, width, height).data;
   const rules = scanRulesOf(darkOfColour(drawn, width, height, 4));

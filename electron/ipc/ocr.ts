@@ -13,6 +13,7 @@ import { existsSync } from 'node:fs';
 import { access } from 'node:fs/promises';
 import { app } from 'electron';
 import { IPC } from '@shared/ipc';
+import { openRevision } from '@shared/page-revision';
 import { countPages } from '@core/pdf-meta';
 import type {
   BulkOcrOptions,
@@ -152,7 +153,13 @@ export function registerOcrHandlers(context: IpcContext): void {
   handle(
     IPC.ocr.run,
     async (_event, docId: string, options: OcrOptions): Promise<OcrRunReceipt> => {
-      const { bytes, ...receipt } = await service.run(docId, context.store.bytes(docId), options);
+      const source = context.store.session(docId);
+      const isCurrent = context.store.currentVersion(docId);
+      const { bytes, ...receipt } = await service.run(docId, source.bytes, {
+        ...options,
+        revision: openRevision(source),
+      });
+      if (!isCurrent()) throw new Error('The document changed. Please run text recognition again.');
       await context.store.setBytes(docId, bytes, undefined, undefined, undefined, ADDS_ONLY);
       return receipt;
     }

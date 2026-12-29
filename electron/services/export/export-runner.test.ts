@@ -9,8 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { countTiffPages } from '@core/image';
 import { encodeRgbPng } from '@core/redact';
 import type { ExportFormat, ExportOptions, ProgressEvent } from '@shared/types';
-import { ExportRunner } from './export-runner';
-import type { ExportRunnerDeps } from './export-runner';
+import { ExportRunner, type ExportRunnerDeps } from './export-runner';
 import type { Exporter, ExporterContext, TextSource } from './exporter';
 import { isExportCancelled } from './cancellation';
 
@@ -47,12 +46,10 @@ function harness(options: HarnessOptions = {}): Harness {
   const disk = new Map<string, Uint8Array>();
   const progress: ProgressEvent[] = [];
   const rastered: number[] = [];
-
   const source: TextSource = {
     pageText: (page) => Promise.resolve(options.pageText?.(page) ?? `Words on page ${page}.`),
     close: () => Promise.resolve(),
   };
-
   const context: ExporterContext = {
     requestRaster: ({ page }) => {
       rastered.push(page);
@@ -72,12 +69,12 @@ function harness(options: HarnessOptions = {}): Harness {
     },
     exists: (path) => Promise.resolve(disk.has(path)),
   };
-
   const deps: ExportRunnerDeps = {
     context,
     bytesOf: () => new Uint8Array([1, 2, 3]),
     fileNameOf: () => FILE_NAME,
     pageCountOf: () => PAGE_COUNT,
+    revisionOf: () => 0,
     currentVersion: () => () => true,
     emitProgress: (event) => progress.push(event),
     sizeOf: options.sizeOf ?? ((path) => Promise.resolve(disk.get(path)?.byteLength ?? 0)),
@@ -98,7 +95,6 @@ describe('png and jpeg exports', () => {
   it('writes one file per page, zero-padded, and streams a tick for each', async () => {
     const { runner, disk, progress } = harness();
     const result = await runner.run('doc-1', options('png'));
-
     expect(result.files).toEqual([
       `${FOLDER}/Ashford Deposition-page-001.png`,
       `${FOLDER}/Ashford Deposition-page-002.png`,
@@ -126,7 +122,6 @@ describe('png and jpeg exports', () => {
   it('never overwrites an existing batch — it moves the whole set aside', async () => {
     const { runner, disk } = harness();
     disk.set(`${FOLDER}/Ashford Deposition-page-002.png`, new Uint8Array([9]));
-
     const result = await runner.run('doc-1', options('png'));
     expect(result.files[0]).toBe(`${FOLDER}/Ashford Deposition (2)-page-001.png`);
     expect(result.notes[0]).toMatch(/already in that folder/);
@@ -235,7 +230,6 @@ describe('cancelling', () => {
       },
     });
     runner = bench.runner;
-
     const failure = await runner.run('doc-1', options('png')).catch((error: unknown) => error);
     expect(isExportCancelled(failure)).toBe(true);
     expect((failure as Error).message).toBe('Export was stopped after page 2. 2 files were kept.');

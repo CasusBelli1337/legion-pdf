@@ -145,6 +145,7 @@ export function MessageList({ thread, docId, lead, onAsk, onDecide }: MessageLis
         <EmptyChat showExamples={thread.toolsEnabled} onAsk={onAsk} />
       )}
       {thread.entries.map(drawn)}
+      {thread.historyNotice !== undefined && <Notice tone="note">{thread.historyNotice}</Notice>}
       {thread.streamingText !== '' && <Markdown text={thread.streamingText} streaming />}
       {busy && <Working thread={thread} />}
       {thread.error !== null && <Notice tone="error">{thread.error}</Notice>}

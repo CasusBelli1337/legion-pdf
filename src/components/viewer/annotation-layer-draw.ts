@@ -12,7 +12,12 @@ import { AnnotationLayer } from '../../lib/pdfjs';
 import type { PDFDocumentProxy } from '../../lib/pdfjs';
 import { shownWidget } from '../../features/forms/field-map';
 import type { ShownWidget } from '../../features/forms/field-map';
-import { formSessionFor, syncStorageIntoStore } from '../../features/forms/form-session';
+import {
+  formSessionFor,
+  isCurrentFormDocument,
+  seedAnswers,
+  syncStorageIntoStore,
+} from '../../features/forms/form-session';
 
 type PageProxy = Awaited<ReturnType<PDFDocumentProxy['getPage']>>;
 type PageViewport = ReturnType<PageProxy['getViewport']>;
@@ -60,14 +65,44 @@ export interface AnnotationDrawTarget {
 }
 
 /** The latest sync closure per container; the one listener relays to it. */
-const syncHandlers = new WeakMap<HTMLElement, () => void>();
+const syncHandlers = new WeakMap<HTMLElement, (typedIn?: string) => void>();
 
 function ensureSyncListener(container: HTMLDivElement): void {
   if (container.dataset['formSync'] === 'on') return;
   container.dataset['formSync'] = 'on';
-  const relay = (): void => syncHandlers.get(container)?.();
+  const relay = ({ target }: Event): void =>
+    syncHandlers.get(container)?.((target as HTMLElement | null)?.dataset['elementId']);
   container.addEventListener('input', relay);
   container.addEventListener('change', relay);
+}
+
+type Field = HTMLInputElement | HTMLTextAreaElement;
+
+function fieldIn(layer: HTMLElement, id: string | undefined): Field | null {
+  return id === undefined ? null : layer.querySelector(`[data-element-id="${CSS.escape(id)}"]`);
+}
+
+/** A key pressed while the new fields were being made is in the store and not yet in them. */
+function showLatest(layer: HTMLElement, answers: ReturnType<typeof seedAnswers>): void {
+  for (const [id, { value }] of answers) {
+    const field = fieldIn(layer, id);
+    if (field === null) continue;
+    if (typeof value === 'string') field.value = value;
+    else if (field instanceof HTMLInputElement) field.checked = value;
+  }
+}
+
+/** Where the attorney is typing, to be found again in the fields that replace these. */
+function caretIn(layer: HTMLElement): ((next: HTMLElement) => void) | null {
+  const active = layer.ownerDocument.activeElement as Field | null;
+  if (active === null || !layer.contains(active)) return null;
+  const { selectionStart, selectionEnd, dataset } = active;
+  return (next) => {
+    const field = fieldIn(next, dataset['elementId']);
+    field?.focus({ preventScroll: true });
+    // A list, a tick box and a button take the keyboard and have no caret to place.
+    if (typeof selectionStart === 'number') field?.setSelectionRange(selectionStart, selectionEnd);
+  };
 }
 
 /** Draw the page's widgets. Resolves false when the page has none. */
@@ -75,19 +110,25 @@ export async function drawAnnotationLayer(target: AnnotationDrawTarget): Promise
   const { container, document, docId, pdfPage, zoom } = target;
   const annotations = (await pdfPage.getAnnotations()) as Array<ShownWidget & { subtype?: string }>;
   const widgets = annotations.filter((annotation) => annotation.subtype === 'Widget');
-  container.replaceChildren();
-  if (widgets.length === 0) return false;
+  const session = widgets.length === 0 ? null : await formSessionFor(document, docId);
+  if (!isCurrentFormDocument(document, docId)) return false;
+  if (session === null) {
+    container.replaceChildren();
+    return false;
+  }
+  seedAnswers(session, document, docId);
+  // Drawn aside and put in place in one step: the old fields take typing until then.
+  const fresh = container.cloneNode(false) as HTMLDivElement;
 
-  const session = await formSessionFor(document, docId);
   // pdfjs sizes the layer div itself with calc(var(--scale-factor) * ...) and
   // its inputs with --total-scale-factor; the host supplies both, or the
   // whole layer collapses to zero size at the page corner.
-  container.style.setProperty('--scale-factor', String(zoom));
-  container.style.setProperty('--total-scale-factor', String(zoom));
+  fresh.style.setProperty('--scale-factor', String(zoom));
+  fresh.style.setProperty('--total-scale-factor', String(zoom));
   const linkService = new WidgetLinkService();
   const viewport = target.viewport.clone({ dontFlip: true });
   const layer = new AnnotationLayer({
-    div: container,
+    div: fresh,
     accessibilityManager: null,
     annotationCanvasMap: target.canvasMap,
     annotationEditorUIManager: null,
@@ -104,7 +145,7 @@ export async function drawAnnotationLayer(target: AnnotationDrawTarget): Promise
     annotations: widgets.map((widget) =>
       shownWidget(widget, document.annotationStorage.has(widget.id))
     ),
-    div: container,
+    div: fresh,
     viewport,
     page: pdfPage,
     linkService,
@@ -112,7 +153,16 @@ export async function drawAnnotationLayer(target: AnnotationDrawTarget): Promise
     renderForms: true,
   } as unknown as LayerParameters);
 
-  syncHandlers.set(container, () => syncStorageIntoStore(session, document, docId));
+  if (!isCurrentFormDocument(document, docId)) return false;
+  showLatest(fresh, seedAnswers(session, document, docId));
+  const caret = caretIn(container);
+  // First of all: whatever fails below, an answer typed from here on must reach the store.
+  // A field that is taken away while in use also reports its last value, to this handler.
+  syncHandlers.set(container, (typedIn) => syncStorageIntoStore(session, document, docId, typedIn));
   ensureSyncListener(container);
+  container.style.cssText = fresh.style.cssText;
+  Object.assign(container.dataset, { ...fresh.dataset });
+  container.replaceChildren(...fresh.childNodes);
+  caret?.(container);
   return true;
 }

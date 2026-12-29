@@ -5,7 +5,8 @@
  */
 
 import type { PdfRect } from '@shared/types';
-import { FIXED_SCALE, fixedScaleCanvas } from '../fixed-scale';
+import { FIXED_SCALE } from '../fixed-scale';
+import { windowCanvas, type CanvasMaker } from './picture-canvas';
 import type { RasterizedImage, RegionDrawer } from './extract-page-layout';
 
 /** Fine enough that a signature's hairlines survive; a patch is small, so the pixels are cheap. */
@@ -59,22 +60,24 @@ export function measureRegionOf(page: RenderablePage): RegionDrawer {
   };
 }
 
-export function drawRegionOf(page: RenderablePage): RegionDrawer {
+export function drawRegionOf(page: RenderablePage, make: CanvasMaker = windowCanvas): RegionDrawer {
   return async (rect): Promise<RasterizedImage | null> => {
     const viewport = page.getViewport({ scale: SCALE });
     const { left, top, widthPx, heightPx } = pixelBoxOf(rect, viewport);
-    const surface = fixedScaleCanvas(widthPx, heightPx);
+    const surface = make(widthPx, heightPx);
     if (surface === null) return null;
-    const { canvas, context } = surface;
-    await page.render({
-      canvas: null,
-      canvasContext: context,
-      viewport,
-      transform: [1, 0, 0, 1, -left, -top],
-      ...FIXED_SCALE,
-    }).promise;
-    const blob = await canvas.convertToBlob({ type: 'image/png' });
-    const png = new Uint8Array(await blob.arrayBuffer());
-    return png.byteLength === 0 ? null : { png, widthPx, heightPx };
+    try {
+      await page.render({
+        canvas: null,
+        canvasContext: surface.context,
+        viewport,
+        transform: [1, 0, 0, 1, -left, -top],
+        ...FIXED_SCALE,
+      }).promise;
+      const png = await surface.png();
+      return png.byteLength === 0 ? null : { png, widthPx, heightPx };
+    } finally {
+      surface.close();
+    }
   };
 }

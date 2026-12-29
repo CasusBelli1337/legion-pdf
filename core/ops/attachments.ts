@@ -7,21 +7,29 @@
 
 import { PDFArray, PDFDict, PDFHexString, PDFName, PDFRef, PDFString } from 'pdf-lib';
 import type { PDFDocument, PDFObject } from 'pdf-lib';
+import { countOf } from '@shared/plural';
+import { unhookAssociatedFiles, unhookedFrom } from './associated-files';
 import { removeAnnotations } from './scrub-comments';
 import { unlinkEverywhere } from './scrub-reachable';
 
 const MAX_TREE_DEPTH = 32;
 const FILE_ATTACHMENT = 'FileAttachment';
 
-function collectNameTree(node: PDFDict | undefined, depth: number, into: PDFObject[]): void {
-  if (node === undefined || depth > MAX_TREE_DEPTH) return;
+function collectNameTree(
+  node: PDFDict | undefined,
+  depth: number,
+  into: PDFObject[],
+  seen = new Set<PDFDict>()
+): void {
+  if (node === undefined || depth > MAX_TREE_DEPTH || seen.has(node)) return;
+  seen.add(node);
   const names = node.lookupMaybe(PDFName.of('Names'), PDFArray);
   for (let index = 1; names !== undefined && index < names.size(); index += 2) {
     into.push(names.get(index));
   }
   const kids = node.lookupMaybe(PDFName.of('Kids'), PDFArray);
   for (let index = 0; kids !== undefined && index < kids.size(); index += 1) {
-    collectNameTree(kids.lookupMaybe(index, PDFDict), depth + 1, into);
+    collectNameTree(kids.lookupMaybe(index, PDFDict), depth + 1, into, seen);
   }
 }
 
@@ -30,6 +38,20 @@ function embeddedFileSpecs(document: PDFDocument): PDFObject[] {
   const specs: PDFObject[] = [];
   collectNameTree(names?.lookupMaybe(PDFName.of('EmbeddedFiles'), PDFDict), 0, specs);
   return specs;
+}
+
+/** File-level attachments are left behind even when all pages are copied. */
+export function embeddedFileCount(document: PDFDocument): number {
+  return new Set([...embeddedFileSpecs(document), ...unhookedFrom(document)]).size;
+}
+
+/** For the document pages are copied out of, whether or not they have been copied yet. */
+export function attachmentNotes(document: PDFDocument, name = 'the original document'): string[] {
+  unhookAssociatedFiles(document);
+  const count = embeddedFileCount(document);
+  if (count === 0) return [];
+  const verb = count === 1 ? 'was' : 'were';
+  return [`The ${countOf(count, 'file')} attached to ${name} ${verb} not carried over.`];
 }
 
 function attachmentAnnotations(document: PDFDocument): { page: number; ref: PDFRef }[] {
@@ -50,7 +72,7 @@ function attachmentAnnotations(document: PDFDocument): { page: number; ref: PDFR
 
 /** How many embedded files the document carries, counted both ways they hide. */
 export function countAttachments(document: PDFDocument): number {
-  return embeddedFileSpecs(document).length + attachmentAnnotations(document).length;
+  return embeddedFileCount(document) + attachmentAnnotations(document).length;
 }
 
 function asDict(object: PDFObject): PDFDict | undefined {

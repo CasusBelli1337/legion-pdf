@@ -25,9 +25,13 @@ const PREVIOUS_ADDRESS = PDFName.of('PA');
 function actionChain(context: PDFContext, starts: readonly PDFObject[]): PDFDict[] {
   const actions: PDFDict[] = [];
   const pending = [...starts];
+  const arrays = new Set<PDFArray>();
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
     const object = context.lookup(next);
-    if (object instanceof PDFArray) pending.push(...object.asArray());
+    if (object instanceof PDFArray && !arrays.has(object)) {
+      arrays.add(object);
+      pending.push(...object.asArray());
+    }
     if (!(object instanceof PDFDict) || actions.includes(object)) continue;
     if (actions.length >= MAX_CHAIN) break;
     actions.push(object);
@@ -42,12 +46,16 @@ function leadsOutside(action: PDFDict): boolean {
   return OUTWARD_KINDS.has(nameAt(action, 'S') ?? '') || action.has(PDFName.of('F'));
 }
 
-function isOutwardLink(context: PDFContext, link: PDFDict): boolean {
+export function linkActions(context: PDFContext, link: PDFDict): PDFDict[] {
   const triggers = link.lookupMaybe(PDFName.of('AA'), PDFDict)?.values() ?? [];
   const starts = [link.get(PDFName.of('A')), ...triggers].filter(
     (value): value is PDFObject => value !== undefined
   );
-  return actionChain(context, starts).some(leadsOutside);
+  return actionChain(context, starts);
+}
+
+function isOutwardLink(context: PDFContext, link: PDFDict): boolean {
+  return linkActions(context, link).some(leadsOutside);
 }
 
 function links(document: PDFDocument): PDFDict[] {

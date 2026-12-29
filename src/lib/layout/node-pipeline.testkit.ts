@@ -7,15 +7,15 @@
  */
 
 import path from 'node:path';
-import type { PageLayout, PdfRect } from '@shared/types';
+import type { PageLayout } from '@shared/types';
 import { createSelectCopyEngine } from '@renderer/features/select-copy/engine';
 import { createPdfjsSource } from '@renderer/features/select-copy/pdfjs-source';
 import { extractPageLayout } from './extract-page-layout';
-import type { PageLike, RasterizedImage } from './extract-page-layout';
+import type { PageLike } from './extract-page-layout';
 import { footNumberOf, rolesOf } from './page-roles';
-import { darkOfBits, darkOfColour } from './scan-ink';
-import { scanRulesOf } from './scan-rules';
-import { encodeRgbPng } from './test-png';
+import { drawRegionOf, type RenderablePage } from './region-raster';
+import type { CanvasMaker } from './picture-canvas';
+import { rasterizeImageObject } from './image-raster';
 
 const ROOT = path.join(import.meta.dirname, '../../..');
 const STANDARD_FONTS = path.join(ROOT, 'node_modules/pdfjs-dist/standard_fonts/');
@@ -37,6 +37,16 @@ export interface PdfJsDocument {
   numPages: number;
   getPage(page: number): Promise<unknown>;
   loadingTask: { destroy(): Promise<void> };
+  canvasFactory: {
+    create(
+      width: number,
+      height: number
+    ): {
+      context: CanvasRenderingContext2D;
+      canvas: { toBuffer(format: 'image/png'): Uint8Array };
+    };
+    destroy(surface: { context: CanvasRenderingContext2D }): void;
+  };
 }
 
 export async function pdfjs(): Promise<PdfJsLike> {
@@ -55,98 +65,40 @@ export async function openBytes(bytes: Uint8Array): Promise<PdfJsDocument> {
   }).promise;
 }
 
-/** pdfjs' ImageKind values: packed 1-bit grey (1 = white), RGB, RGBA. */
-const GRAY_1BPP = 1;
-const RGB = 2;
-const RGBA = 3;
-
-function rgbOfBits(data: Uint8ClampedArray, width: number, height: number): Uint8Array {
-  const rgb = new Uint8Array(width * height * 3);
-  const rowBytes = Math.ceil(width / 8);
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      const bit = ((data[y * rowBytes + (x >> 3)] ?? 0) >> (7 - (x & 7))) & 1;
-      rgb.fill(bit === 1 ? 255 : 0, (y * width + x) * 3, (y * width + x) * 3 + 3);
-    }
-  }
-  return rgb;
-}
-
-function rgbOfColour(data: Uint8ClampedArray, pixels: number, stride: number): Uint8Array {
-  const rgb = new Uint8Array(pixels * 3);
-  for (let pixel = 0; pixel < pixels; pixel += 1) {
-    // No alpha in this encoder: a see-through picture (a signature) is laid on white paper.
-    const alpha = stride === 4 ? (data[pixel * 4 + 3] ?? 255) / 255 : 1;
-    for (let channel = 0; channel < 3; channel += 1) {
-      const value = data[pixel * stride + channel] ?? 0;
-      rgb[pixel * 3 + channel] = Math.round(value * alpha + 255 * (1 - alpha));
-    }
-  }
-  return rgb;
-}
-
-/** Node has no canvas: pdfjs hands raw pixels, which core's PNG encoder takes. */
-export async function rasterizeInNode(image: unknown): Promise<RasterizedImage | null> {
-  const { width, height, kind, data } = image as {
-    width: number;
-    height: number;
-    kind?: number;
-    data?: Uint8ClampedArray;
-  };
-  if (data === undefined || (kind !== GRAY_1BPP && kind !== RGB && kind !== RGBA)) return null;
-  const bits = kind === GRAY_1BPP;
-  const rgb = bits
-    ? rgbOfBits(data, width, height)
-    : rgbOfColour(data, width * height, kind === RGBA ? 4 : 3);
-  const dark = bits
-    ? darkOfBits(data, width, height, 0)
-    : darkOfColour(data, width, height, kind === RGBA ? 4 : 3);
-  return {
-    png: encodeRgbPng({ widthPx: width, heightPx: height, rgb }),
-    widthPx: width,
-    heightPx: height,
-    rules: scanRulesOf(dark),
+export function nodeCanvas(document: PdfJsDocument): CanvasMaker {
+  return (width, height) => {
+    const surface = document.canvasFactory.create(width, height);
+    return {
+      context: surface.context,
+      png: async () => new Uint8Array(surface.canvas.toBuffer('image/png')),
+      close: () => document.canvasFactory.destroy(surface),
+    };
   };
 }
 
-/** Every page of the document as the layouts the Word exporter is handed. */
-export interface PagePatch {
-  page: number;
-  /** The page's box, [x0, y0, x1, y1]. */
-  view: readonly number[];
-  rect: PdfRect;
-}
-
-export interface LayoutOptions {
-  /** Node has no canvas to draw a patch of page on; the suite hands in poppler (handwriting, ink-regions.ts). */
-  drawPatch?: (patch: PagePatch) => Promise<RasterizedImage | null>;
-}
-
-export async function layoutsOf(
-  bytes: Uint8Array,
-  options: LayoutOptions = {}
-): Promise<PageLayout[]> {
+export async function layoutsOf(bytes: Uint8Array): Promise<PageLayout[]> {
   const { OPS } = await pdfjs();
-  const { drawPatch } = options;
   const document = await openBytes(bytes);
-  const engine = createSelectCopyEngine(createPdfjsSource(document as never, 'fixture'));
-  const layouts: PageLayout[] = [];
-  for (let page = 1; page <= document.numPages; page += 1) {
-    const classification = await engine.classifyPage(page);
-    const pdfPage = (await document.getPage(page)) as unknown as PageLike;
-    layouts.push(
-      await extractPageLayout(pdfPage, {
-        page,
-        ops: OPS as unknown as Readonly<Record<string, number>>,
-        roles: rolesOf(classification),
-        printedPageNumber: footNumberOf(classification),
-        rasterize: rasterizeInNode,
-        ...(drawPatch === undefined
-          ? {}
-          : { drawRegion: (rect) => drawPatch({ page, view: pdfPage.view, rect }) }),
-      })
-    );
+  const make = nodeCanvas(document);
+  try {
+    const engine = createSelectCopyEngine(createPdfjsSource(document as never, 'fixture'));
+    const layouts: PageLayout[] = [];
+    for (let page = 1; page <= document.numPages; page += 1) {
+      const classification = await engine.classifyPage(page);
+      const pdfPage = (await document.getPage(page)) as PageLike & RenderablePage;
+      layouts.push(
+        await extractPageLayout(pdfPage, {
+          page,
+          ops: OPS as unknown as Readonly<Record<string, number>>,
+          roles: rolesOf(classification),
+          printedPageNumber: footNumberOf(classification),
+          rasterize: (source) => rasterizeImageObject(source, make),
+          drawRegion: drawRegionOf(pdfPage, make),
+        })
+      );
+    }
+    return layouts;
+  } finally {
+    await document.loadingTask.destroy();
   }
-  await document.loadingTask.destroy();
-  return layouts;
 }

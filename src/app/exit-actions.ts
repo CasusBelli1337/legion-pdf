@@ -17,6 +17,7 @@ import type { DocumentSession } from '@shared/types';
 // Imported from the modules rather than the feature barrels so leaving never
 // pulls a tool panel's React tree in behind it.
 import { hasPendingFormEdits } from '../features/forms/form-store';
+import { requireWrittenAnswers } from '../features/forms/save-filling';
 import type { Departure } from '../features/redact/exit-messages';
 import { marksOf, useRedactionStore } from '../features/redact/redaction-store';
 import { hasLiveSignatures } from '../features/signature/save-flattening';
@@ -74,8 +75,14 @@ export async function saveForExit(docId: string, leaving: Departure): Promise<bo
   const store = useAppStore.getState();
   store.setBusy('Saving');
   try {
-    if (session.filePath === null) return (await window.librarius.file.saveAs(docId)) !== null;
-    await window.librarius.file.save(docId);
+    requireWrittenAnswers(docId);
+    if (session.filePath === null) {
+      if ((await window.librarius.file.saveAs(docId)) === null) return false;
+    } else {
+      await window.librarius.file.save(docId);
+    }
+    // Closing would discard anything typed while the save itself was in progress.
+    requireWrittenAnswers(docId);
     return true;
   } catch (error) {
     reportError('Could not save:', error);

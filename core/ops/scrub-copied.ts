@@ -8,11 +8,13 @@
  *   3. every page gets resources holding only what its content uses
  *      (scrub-resources.ts) – with one shared /Resources (LibreOffice, FPDF)
  *      a removed page's pictures, forms and fonts stay behind otherwise.
+ *   4. layers no page uses any more leave the layer list (layer-carry.ts).
  * The save sweep then drops whatever nothing reaches.
  */
 
 import type { PDFDocument, PDFRef } from 'pdf-lib';
 import { cutOrphanAnnotations } from './scrub-annots';
+import { settleLayers } from './layer-carry';
 import { settleStowawayPages } from './scrub-pages';
 import { pagesPhrase } from '@shared/page-phrase';
 import { trimPageResources } from './scrub-resources';
@@ -31,6 +33,7 @@ export function settleCopiedPages(
   settleStowawayPages(document, rebuiltPages);
   cutOrphanAnnotations(document);
   const { unparsedPages, isolatedPages } = trimPageResources(document);
+  settleLayers(document);
   return { unparsedPages, isolatedPages };
 }
 

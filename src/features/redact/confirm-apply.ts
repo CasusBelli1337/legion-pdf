@@ -6,6 +6,7 @@
  */
 
 import { whenSettled } from '@renderer/app/document-work';
+import { reportError } from '@renderer/app/report-error';
 import { writeTypedAnswers } from '@renderer/features/forms/save-filling';
 import { applyRedaction } from './apply-redaction';
 import { keepQuotingComments, prepareDisclosure } from './disclosure-store';
@@ -22,7 +23,12 @@ export async function confirmAndApply(docId: string): Promise<boolean> {
   // Answers typed into a form but not saved yet go into the file first: the
   // redacted copy is built from the file, and the check for where else a
   // marked term lives must see what the attorney typed.
-  await writeTypedAnswers(docId);
+  try {
+    await writeTypedAnswers(docId);
+  } catch (error) {
+    reportError('Could not start redaction:', error, docId);
+    return false;
+  }
   const { marks, revision } = markedVersionOf(docId);
   // An answer written under a mark cleared it, and the strip above the page says so: a
   // copy made now would leave readable what the attorney had marked.

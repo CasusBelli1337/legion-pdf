@@ -35,6 +35,7 @@ export interface ExportRunnerDeps {
   bytesOf(docId: string): Uint8Array;
   fileNameOf(docId: string): string;
   pageCountOf(docId: string): number;
+  revisionOf(docId: string): number;
   /** Asked when the export begins; answers whether the document is still that version. */
   currentVersion(docId: string): () => boolean;
   emitProgress(event: ProgressEvent): void;
@@ -83,7 +84,12 @@ export class ExportRunner {
     try {
       const result = await this.exporterFor(options.format)(
         this.jobFor(docId, options, pages, controller.signal),
-        fromOneVersion(docId, this.deps.currentVersion(docId), this.deps.context)
+        fromOneVersion(
+          docId,
+          this.deps.currentVersion(docId),
+          this.deps.context,
+          this.deps.revisionOf(docId)
+        )
       );
       await this.assertComplete(result, info, pages.length);
       return result;

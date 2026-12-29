@@ -8,6 +8,8 @@
 
 import { randomUUID } from 'node:crypto';
 import type { BrowserWindow } from 'electron';
+import { PageNotReadyError } from '@shared/page-revision';
+import { whenPageReady } from './page-ready';
 import { IPC } from '@shared/ipc';
 import { listen } from '../ipc/guard';
 import type { LayoutRequest, LayoutResponse } from '@shared/types';
@@ -34,6 +36,10 @@ export class MainLayoutBridge {
 
   /** Resolves with the page's layout, or rejects loudly — never an empty page. */
   request(request: Omit<LayoutRequest, 'requestId'>): Promise<LayoutResponse> {
+    return whenPageReady(() => this.ask(request));
+  }
+
+  private ask(request: Omit<LayoutRequest, 'requestId'>): Promise<LayoutResponse> {
     const window = this.getWindow();
     if (window === null) {
       return Promise.reject(new Error('No window is open to read the page with.'));
@@ -61,6 +67,10 @@ export class MainLayoutBridge {
     if (entry === undefined) return;
     this.pending.delete(response.requestId);
     clearTimeout(entry.timer);
+    if (response.revisionMismatch) {
+      entry.reject(new PageNotReadyError());
+      return;
+    }
     if (response.error !== undefined) {
       entry.reject(new Error(response.error));
       return;

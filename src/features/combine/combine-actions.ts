@@ -12,7 +12,7 @@ import { describeError, describeFailure } from '@renderer/lib/describe-error';
 import { whenSettled } from '@renderer/app/document-work';
 import { readyToSave } from '@renderer/app/save-gates';
 import { useAppStore } from '@renderer/app/store';
-import { writeTypedAnswers } from '@renderer/features/forms/save-filling';
+import { requireWrittenAnswers, writeTypedAnswers } from '@renderer/features/forms/save-filling';
 import { openNewDocuments } from '@renderer/features/organize/new-documents';
 import { refuseMarkedSources } from '@renderer/features/redact/marked-sources';
 import { fileNameOf } from './combine-list';
@@ -83,6 +83,9 @@ export async function runCombine(): Promise<void> {
       if (source.docId === undefined) continue;
       await whenSettled(source.docId, 'combining');
       await writeTypedAnswers(source.docId);
+    }
+    for (const { docId } of sources) {
+      if (docId !== undefined) requireWrittenAnswers(docId);
     }
     refuseMarkedSources(sources, 'combine');
     const result = await window.librarius.ops.merge({

@@ -40,6 +40,7 @@ import { settleLayers, tagLayers } from './carry-layers';
 import { carryMetadata, redactTitles } from './carry-over';
 import { notCarried, notesOnRedactedPages, removeQuotingAnnotations } from './carry-report';
 import { countOf } from '@shared/plural';
+import { remapBookmarks } from '@core/ops/rebuild';
 import { copyPagesWithForm } from '@core/ops/form-carry';
 import { pagesPhrase } from '@core/ops/scrub-report';
 
@@ -224,7 +225,13 @@ export async function rebuildWithImagePages(
   const standIns = await assemble(rebuilt, source, byPage, onProgress);
   const annotationsRemoved = removedComments(source, rebuilt, standIns, options);
   const metadata = carryMetadata(source, rebuilt, options.needles);
-  writeOutline(rebuilt, redactTitles(readOutline(source), options.needles));
+  const skipped = notCarried(source, [...byPage.keys()]);
+  const outline = remapBookmarks(readOutline(source), undefined, (count) => {
+    skipped.push(
+      `${countOf(count, 'bookmark')} that ${count === 1 ? 'does' : 'do'} not lead to a page of the document`
+    );
+  });
+  writeOutline(rebuilt, redactTitles(outline, options.needles));
 
   const pagesOut = rebuilt.getPageCount();
   if (pagesOut !== pagesIn) {
@@ -237,7 +244,7 @@ export async function rebuildWithImagePages(
     annotationsRemoved,
     infoKept: metadata.copied,
     infoDropped: metadata.dropped,
-    notCarried: notCarried(source, [...byPage.keys()]),
+    notCarried: skipped,
   };
   const output = await savePdf(rebuilt, 'redacted document');
   return { bytes: output, pagesIn, pagesOut, droppedMetadata: metadata.dropped, carryOver };

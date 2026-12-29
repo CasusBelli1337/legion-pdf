@@ -280,16 +280,18 @@ function omitUncertain(
  */
 function hidesALetter(span: TextSpan, glyphs: readonly ExportGlyph[]): boolean {
   if (span.width <= 0 || span.size <= 0) return true;
+  const { dx, dy, upX, upY } = span.axes ?? { dx: span.width, dy: 0, upX: 0, upY: span.size };
+  // In the text's own two directions, whatever its matrix does to them: slanted, turned,
+  // mirrored and squeezed text has an "up" that is not square to its baseline.
+  const area = dx * upY - dy * upX;
+  if (area === 0) return true;
+  const slack = POSITION_EPSILON / Math.hypot(dx, dy);
   return glyphs.some((glyph) => {
     if (!glyph.unseen) return false;
-    const { dx, dy, upX, upY } = span.axes ?? { dx: span.width, dy: 0, upX: 0, upY: span.size };
     const [x, y] = [glyph.origin.x - span.x, glyph.origin.y - span.y];
-    const length = Math.hypot(dx, dy);
-    const size = Math.hypot(upX, upY);
-    const alongLine = (x * dx + y * dy) / length;
-    const aboveLine = (x * upX + y * upY) / size;
-    const isBeside = alongLine < -POSITION_EPSILON || alongLine > length + POSITION_EPSILON;
-    return !isBeside && Math.abs(aboveLine) <= size / 2;
+    const alongLine = (x * upY - y * upX) / area;
+    const aboveLine = (dx * y - dy * x) / area;
+    return alongLine >= -slack && alongLine <= 1 + slack && Math.abs(aboveLine) <= 0.5;
   });
 }
 

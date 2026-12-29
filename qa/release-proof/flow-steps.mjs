@@ -63,9 +63,11 @@ async function redactionReport(page) {
   const failed = button(page, 'Back to the marks');
   await done.or(failed).waitFor({ timeout: 600000 });
   const applied = await done.isVisible();
+  // The whole pane (PanelBody): the button is pinned under the report, not inside it.
   const text = await (applied ? done : failed).evaluate(
-    (element) => element.parentElement.innerText
+    (element) => element.closest('.min-h-full').innerText
   );
+  if (applied && !/redact/i.test(text)) throw new Error('The redaction report was not read.');
   let left = 0;
   for (const match of text.matchAll(/: ([\d,]+) cop(?:y|ies) left that you did not mark/g)) {
     left += Number(match[1].replace(/,/g, ''));

@@ -165,6 +165,22 @@ describe('switching documents', () => {
     expect(state().marks).toHaveLength(1);
   });
 
+  it('leaves the searchable-output choice alone through everything but the tick box', () => {
+    for (const chosen of [true, false]) {
+      state().setReOcr(chosen);
+      state().addMark(1, RECT, here());
+      state().followPages('doc-1', { unknown: true });
+      state().clearMarks();
+      state().startRun('doc-1');
+      state().failRun('It stopped.');
+      state().resetRun();
+      state().forDocument('doc-2');
+      state().retainDocuments(['doc-2']);
+      state().forDocument('doc-1');
+      expect(state().reOcr).toBe(chosen);
+    }
+  });
+
   it('remembers the searchable-output preference across documents', () => {
     state().setReOcr(false);
     state().forDocument('doc-2');

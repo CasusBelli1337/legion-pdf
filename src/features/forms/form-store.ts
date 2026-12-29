@@ -22,6 +22,8 @@ export interface FormState {
 
   /** Replace one document's pending edits wholesale (the storage fold). */
   replaceEdits(docId: string, edits: FieldEdits): void;
+  /** Clears only answers the completed write put into the document. */
+  clearWritten(docId: string, written: FieldEdits): void;
   /** Drops answers to fields the document no longer has; returns how many went. */
   dropMissing(docId: string, names: ReadonlySet<string>): number;
   setFieldCount(docId: string, count: number): void;
@@ -48,6 +50,14 @@ export const useFormStore = create<FormState>((set, get) => ({
       }
       return { edits: { ...state.edits, [docId]: edits } };
     }),
+
+  clearWritten: (docId, written) => {
+    const current = Object.entries(get().edits[docId] ?? {});
+    get().replaceEdits(
+      docId,
+      Object.fromEntries(current.filter(([name, value]) => written[name] !== value))
+    );
+  },
 
   dropMissing: (docId, names) => {
     const waiting = Object.entries(get().edits[docId] ?? {});

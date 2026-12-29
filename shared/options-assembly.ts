@@ -34,6 +34,7 @@ export interface MergeOptions {
  */
 export interface MergePagesDetail {
   perSourcePages: number[];
+  notes: string[];
   fieldsRenamed: number;
 }
 
@@ -188,6 +189,8 @@ export interface InsertFromDetail {
 /** A node in the document outline; children nest arbitrarily deep. */
 export interface BookmarkNode {
   title: string;
+  /** With no known target, page is only a navigation hint for the panel. */
+  noTarget?: boolean;
   /** 1-based destination page. */
   page: number;
   children: BookmarkNode[];

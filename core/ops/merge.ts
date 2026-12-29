@@ -7,6 +7,7 @@
 import type { BookmarkNode, MergePagesDetail, OpResult } from '@shared/types';
 import { readOutline } from './bookmarks-read';
 import { writeOutline } from './bookmarks-write';
+import { attachmentNotes } from './attachments';
 import { copyPagesAndForm } from './form-carry';
 import { createPdf, finish, loadPdf, type ProgressReporter } from './pdf-io';
 import { settleCopiedPages } from './scrub-copied';
@@ -54,7 +55,7 @@ function fileEntries(
 
 function shiftPages(tree: readonly BookmarkNode[], offset: number): BookmarkNode[] {
   return tree.map((node) => ({
-    title: node.title,
+    ...node,
     page: node.page + offset,
     children: shiftPages(node.children, offset),
   }));
@@ -78,12 +79,10 @@ export async function mergeDocuments(
       return { name: source.name, document, pageCount: document.getPageCount() };
     })
   );
-
   const totalPages = loaded.reduce((total, source) => total + source.pageCount, 0);
   const merged = await createPdf();
   const perSourcePages: number[] = [];
   const outline: BookmarkNode[] = [];
-
   let fieldsRenamed = 0;
 
   for (const [position, source] of loaded.entries()) {
@@ -111,6 +110,7 @@ export async function mergeDocuments(
   // Every source is in: cut what no page shows and trim each page's resources.
   settleCopiedPages(merged);
   if (settings.preserveBookmarks) writeOutline(merged, outline);
-  const detail = { perSourcePages, fieldsRenamed };
+  const notes = loaded.flatMap(({ document, name }) => attachmentNotes(document, name));
+  const detail = { perSourcePages, fieldsRenamed, notes };
   return finish(merged, totalPages, totalPages, detail, 'combined document');
 }

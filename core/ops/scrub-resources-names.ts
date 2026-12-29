@@ -4,9 +4,10 @@
  * A page draws a resource only by naming it to an operator: `/F1 12 Tf` (a
  * font), `/Im0 Do` (a picture or reusable graphic), `/GS0 gs`, `/CS0 cs`,
  * `/P0 scn`, `/Sh0 sh`, `/OC /L1 BDC`. Every name operand of those operators
- * counts, which keeps a little more than needed (the marked-content tag in a
- * `BDC`, a colour family like `/DeviceRGB`) and never less – an entry kept by
- * mistake costs nothing, one dropped by mistake changes what the page shows.
+ * counts, which keeps a little more than needed (a colour family like
+ * `/DeviceRGB`) and never less – one dropped by mistake changes what the page
+ * shows. Marked content is the exception (`TAGGED`): what an entry kept by
+ * mistake costs there is another page's words.
  */
 
 import { PDFName } from 'pdf-lib';
@@ -38,6 +39,14 @@ const CATEGORY_OF: Readonly<Record<string, ResourceCategory>> = {
   BDC: 'Properties',
   DP: 'Properties',
 };
+
+/**
+ * `/Span /Props BDC`: the first name is only a tag, and the property list may be
+ * written out there and then (`/Span << /MCID 0 >> BDC`), names and all. Counting
+ * those kept a property list of the same name, which only a page left out used –
+ * with the text it stands for (/ActualText) – in a file made without that page.
+ */
+const TAGGED = new Set(['BDC', 'DP']);
 
 /** Keyword values the lexer reports as operators. */
 const KEYWORDS = new Set(['true', 'false', 'null']);
@@ -73,6 +82,19 @@ export function addUsed(
   used.set(category, set);
 }
 
+/** The property list a marked-content operator names; nothing when it is written on the spot. */
+function propertyList(
+  content: Uint8Array,
+  operator: StreamToken,
+  operands: readonly StreamToken[]
+): readonly StreamToken[] {
+  const last = operands.at(-1);
+  if (last === undefined) return [];
+  // The lexer steps over `<<` and `>>`. A comment in between may hold anything.
+  const between = Buffer.from(content.subarray(last.end, operator.start)).toString('latin1');
+  return between.replace(/%[^\r\n]*/g, '').includes('>>') ? [] : [last];
+}
+
 function record(used: UsedNames, operator: string, operands: readonly StreamToken[]): void {
   const category = CATEGORY_OF[operator];
   if (category === undefined) return;
@@ -101,7 +123,8 @@ export function namesInContent(
       operands.push(token);
       continue;
     }
-    record(used, token.text, operands);
+    const named = TAGGED.has(token.text) ? propertyList(content, token, operands) : operands;
+    record(used, token.text, named);
     operands = [];
   }
   return { used, inlineImages: stepped.inlineImages > 0 };

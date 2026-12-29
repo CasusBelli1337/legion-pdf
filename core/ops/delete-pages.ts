@@ -7,12 +7,14 @@
 import type { DeletePagesOptions, OpResult, PageOpNotes } from '@shared/types';
 import { normalizePages, survivingPages } from './page-selection';
 import { finish, loadPdf, type ProgressReporter } from './pdf-io';
+import { attachmentNotes } from './attachments';
 import { rebuildFromPages } from './rebuild';
 
 export async function deletePages(
   bytes: Uint8Array,
   options: DeletePagesOptions,
-  onProgress?: ProgressReporter
+  onProgress?: ProgressReporter,
+  sourceName?: string
 ): Promise<OpResult<PageOpNotes>> {
   const source = await loadPdf(bytes);
   const pagesIn = source.getPageCount();
@@ -24,7 +26,7 @@ export async function deletePages(
     rebuilt.document,
     pagesIn,
     survivors.length,
-    { notes: rebuilt.notes },
+    { notes: [...rebuilt.notes, ...attachmentNotes(source, sourceName)] },
     'trimmed document'
   );
 }

@@ -19,7 +19,11 @@
 import { PDFArray, PDFDict, PDFName, PDFObjectCopier, PDFPage, PDFRef } from 'pdf-lib';
 import type { PDFContext, PDFDocument, PDFObject } from 'pdf-lib';
 import { countOf } from '@shared/plural';
+import { destinationArray, destinationPageOf } from './bookmarks-read';
+import { linkActions } from './scrub-items-links';
+import { nameAt, pageNumbersByRef } from './scrub-items-trees';
 import { foldForm, type CopiedForm } from './form-fold';
+import { carryLayers } from './layer-carry';
 
 const ACRO_FORM = PDFName.of('AcroForm');
 const FIELDS = PDFName.of('Fields');
@@ -93,13 +97,12 @@ interface ShownForm {
 /** The source's form entries for the fields the copied pages show, copied by `copier`. */
 function copyShownForm(
   source: PDFDocument,
-  indices: readonly number[],
+  boxes: ReadonlySet<PDFDict>,
   copier: PDFObjectCopier
 ): ShownForm | undefined {
   const form = source.catalog.lookupMaybe(ACRO_FORM, PDFDict);
   if (form === undefined) return undefined;
   const { context } = source;
-  const boxes = boxesOn(source, indices);
   const answers = new Map<string, number>();
   const shown = refsIn(form, FIELDS).filter((ref) => {
     const root = context.lookupMaybe(ref, PDFDict);
@@ -125,9 +128,37 @@ function copyShownForm(
   };
 }
 
+// The destination name belongs to the source. Insert may even have a
+// different page under that name. A reference follows the usual page remap.
+function prepareLinks(source: PDFDocument, boxes: ReadonlySet<PDFDict>): void {
+  const numbers = pageNumbersByRef(source);
+  function bind(holder: PDFDict, key: PDFName): void {
+    if (!holder.has(key)) return;
+    const array = destinationArray(source, holder.get(key));
+    const page = destinationPageOf(source, array, numbers);
+    if (!array || page === undefined) {
+      holder.delete(key);
+      return;
+    }
+    const explicit = array.clone();
+    explicit.set(0, source.getPage(page - 1).ref);
+    holder.set(key, explicit);
+  }
+  for (const link of boxes) {
+    if (nameAt(link, 'Subtype') !== 'Link') continue;
+    bind(link, PDFName.of('Dest'));
+    for (const action of linkActions(source.context, link)) {
+      if (nameAt(action, 'S') !== 'GoTo') continue;
+      // The structure destination can reach the entire source tag tree.
+      action.delete(PDFName.of('SD'));
+      bind(action, PDFName.of('D'));
+    }
+  }
+}
+
 /**
  * `target.copyPages`, plus the form those pages show, folded into the target's
- * form. `indices` are zero-based and checked against the source; `fileNumber`
+ * form, and their layers (layer-carry.ts). `indices` are zero-based and checked against the source; `fileNumber`
  * is the source's 1-based place in a combine, used for the rename suffix.
  */
 export async function copyPagesAndForm(
@@ -139,16 +170,22 @@ export async function copyPagesAndForm(
   await source.flush();
   const copier = PDFObjectCopier.for(source.context, target.context);
   const sourcePages = source.getPages();
-  const pages = indices.map((index) => {
+  const selected = indices.map((index) => {
     const page = sourcePages[index];
     if (page === undefined) {
       const pages = countOf(sourcePages.length, 'page');
       throw new RangeError(`Page ${index + 1} is not one of the document's ${pages}.`);
     }
+    return page;
+  });
+  const boxes = boxesOn(source, indices);
+  prepareLinks(source, boxes);
+  const pages = selected.map((page) => {
     const node = copier.copy(page.node);
     return PDFPage.of(node, target.context.register(node), target);
   });
-  const shown = copyShownForm(source, indices, copier);
+  carryLayers(target, source, copier);
+  const shown = copyShownForm(source, boxes, copier);
   if (shown === undefined) return { pages, fieldsRenamed: 0 };
   const renamed = foldForm(target, shown.form, fileNumber);
   const fieldsRenamed = renamed.reduce(

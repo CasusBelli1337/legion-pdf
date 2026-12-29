@@ -172,3 +172,32 @@ it('draws a redaction from the held version and ships the frame with its pixels'
   close();
   vi.restoreAllMocks();
 });
+
+it('draws nothing from a tab at a different revision, even when main asks for zero', async () => {
+  const tab = {
+    id: 'violet',
+    filePath: null,
+    fileName: 'Violet.pdf',
+    dirty: true,
+    pageCount: 1,
+    revision: 1,
+    bytes,
+  };
+  const onRequest = vi.fn<(_listener: (request: RasterRequest) => void) => () => void>(() =>
+    vi.fn()
+  );
+  const respond = vi.fn<(answer: RasterResponse) => void>();
+  vi.stubGlobal('window', { librarius: { raster: { onRequest, respond } } });
+  const close = registerRasterResponder(() => tab);
+  const ask = (revision: number) =>
+    new Promise<RasterResponse>((resolve) => {
+      respond.mockImplementationOnce(resolve);
+      onRequest.mock.calls[0]![0]({ requestId: 'one', docId: tab.id, page: 1, dpi: 72, revision });
+    });
+  expect(await ask(0)).toMatchObject({ png: null, revisionMismatch: true });
+  expect(await ask(2)).toMatchObject({ png: null, revisionMismatch: true });
+  expect(load).not.toHaveBeenCalled();
+  expect((await ask(1)).png).toEqual(new Uint8Array([1, 2, 3]));
+  expect(load).toHaveBeenCalledExactlyOnceWith(bytes);
+  close();
+});

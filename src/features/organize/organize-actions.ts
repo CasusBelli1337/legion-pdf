@@ -8,7 +8,7 @@ import { countOf, digits } from '@shared/plural';
 import type { MergeSource } from '@shared/types';
 import { useAppStore } from '../../app/store';
 import { renamedFieldsSentence } from '../combine/combine-messages';
-import { writeTypedAnswers } from '../forms/save-filling';
+import { requireWrittenAnswers, writeTypedAnswers } from '../forms/save-filling';
 import { clearedToLeave } from '../redact/leave-guard';
 import { refuseMarkedSources } from '../redact/marked-sources';
 import { LONG_JOBS, clearedForLongJob, pageCountOf } from './long-job';
@@ -99,6 +99,13 @@ export async function splitDocument(docId: string, ranges: string[]): Promise<st
 }
 
 export async function combineDocuments(sources: MergeSource[]): Promise<string> {
+  refuseMarkedSources(sources, 'combine');
+  for (const { docId } of sources) {
+    if (docId !== undefined) await writeTypedAnswers(docId);
+  }
+  for (const { docId } of sources) {
+    if (docId !== undefined) requireWrittenAnswers(docId);
+  }
   refuseMarkedSources(sources, 'combine');
   const result = await window.librarius.ops.merge({ sources, preserveBookmarks: true });
   await openNewDocuments([result.detail.docId]);

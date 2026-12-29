@@ -256,6 +256,8 @@ export interface RasterFrame {
 }
 
 export interface RasterRequest {
+  /** The open document's revision when main took its bytes. */
+  revision?: number;
   requestId: string;
   docId: string;
   page: number;
@@ -278,6 +280,7 @@ export interface RasterRequest {
 }
 
 export interface RasterResponse {
+  revisionMismatch?: boolean;
   requestId: string;
   /** PNG bytes, or null when `error` is set. */
   png: Uint8Array | null;

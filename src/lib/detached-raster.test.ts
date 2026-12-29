@@ -154,3 +154,19 @@ it("never takes a redaction's document away while another job draws, until told"
   await detached.dispose();
   for (const document of documents) expect(document.loadingTask.destroy).toHaveBeenCalledOnce();
 });
+
+it('checks both the cached and the fetched revision of a document without a tab', async () => {
+  const read = stubBridge();
+  const first = fakeDocument();
+  const second = fakeDocument();
+  load.mockResolvedValueOnce(first as never).mockResolvedValueOnce(second as never);
+  const cache = new DetachedDocuments();
+  read.mockResolvedValue({ ...session('copy'), revision: 0 });
+  expect(await cache.open('copy', 0)).toBe(first);
+  await expect(cache.open('copy', 1)).rejects.toThrow(/still updating/);
+  expect(load).toHaveBeenCalledOnce();
+  read.mockResolvedValue({ ...session('copy'), revision: 1 });
+  expect(await cache.open('copy', 1)).toBe(second);
+  expect(read).toHaveBeenCalledTimes(3);
+  await cache.dispose();
+});

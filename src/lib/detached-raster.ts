@@ -18,19 +18,21 @@
  * documents are held apart, so neither can take the other's away in mid-page.
  */
 
+import { bytesAtRevision } from '@shared/page-revision';
 import { sessionArrived } from './session-arrived';
 import type { PDFDocumentProxy } from './pdfjs';
 import { loadDocument } from './pdfjs';
 
-async function fetchDocument(docId: string): Promise<PDFDocumentProxy> {
+async function fetchDocument(docId: string, revision?: number): Promise<PDFDocumentProxy> {
   const session = await window.librarius.file.read(docId);
   // No tab, so the store never saw this session: its pages too large to draw are named here.
+  const bytes = revision === undefined ? session.bytes : bytesAtRevision(session, revision);
   sessionArrived(session);
-  return loadDocument(session.bytes);
+  return loadDocument(bytes);
 }
 
 interface CacheEntry {
-  version: string;
+  version: string | number | undefined;
   docId: string;
   loading: Promise<PDFDocumentProxy>;
 }
@@ -53,13 +55,14 @@ export class DetachedDocuments {
    * file rasterizing at the same time share a single load rather than racing
    * into several.
    */
-  open(docId: string, version?: string): Promise<PDFDocumentProxy> {
-    if (version !== undefined) return this.hold(docId, version);
+  open(docId: string, version?: string | number): Promise<PDFDocumentProxy> {
+    if (typeof version === 'string') return this.hold(docId, version);
     const cached = this.current;
-    if (cached !== null && cached.docId === docId) return cached.loading;
+    if (cached !== null && cached.docId === docId && cached.version === version)
+      return cached.loading;
     this.generation += 1;
-    const loading = this.replace(cached, docId, this.generation);
-    this.current = { docId, loading, version: '' };
+    const loading = this.replace(cached, docId, this.generation, version);
+    this.current = { docId, loading, version };
     return loading;
   }
 
@@ -93,11 +96,12 @@ export class DetachedDocuments {
   private async replace(
     previous: CacheEntry | null,
     docId: string,
-    generation: number
+    generation: number,
+    revision?: number
   ): Promise<PDFDocumentProxy> {
     await destroy(previous);
     try {
-      return await fetchDocument(docId);
+      return await fetchDocument(docId, revision);
     } catch (error) {
       // A failed load is never left in the cache to fail every later page.
       if (this.generation === generation) this.current = null;

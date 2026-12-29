@@ -12,6 +12,7 @@ export {
 } from './cancellation';
 export { EXPORTERS, exporterFor, notYetExporter } from './exporter';
 export type { Exporter, ExporterContext, ExportJob, PageRaster, TextSource } from './exporter';
+export { DocumentChangedError } from './one-version';
 export { ExportRunner, resolvePages } from './export-runner';
 export type { ExportRunnerDeps } from './export-runner';
 export { SAMPLE_PAGES, exportPlan, planLines } from './export-plan';

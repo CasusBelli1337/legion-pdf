@@ -15,6 +15,7 @@ import { access, stat } from 'node:fs/promises';
 import { app, nativeImage } from 'electron';
 import { exportFormatInfo } from '@shared/export-formats';
 import { IPC } from '@shared/ipc';
+import { openRevision } from '@shared/page-revision';
 import type {
   ExportFormat,
   ExportOptions,
@@ -22,7 +23,6 @@ import type {
   ExportResult,
   OcrRunDetail,
   OpResult,
-  RasterAnnotations,
 } from '@shared/types';
 import { writeFileAtomic } from '../services/atomic-write';
 import { devOverride } from '../services/dev-overrides';
@@ -30,6 +30,7 @@ import { NotGrantedError, pathGrants } from '../services/path-grants';
 import { extensionOf } from '../services/safe-file-names';
 import { chooseExportOutput } from '../services/native-dialogs';
 import {
+  DocumentChangedError,
   ExportRunner,
   exportPlan,
   openPdfText,
@@ -56,7 +57,7 @@ const SCAN_LANGUAGE = 'eng';
 /** An empty raster is a page that was never drawn — never a page to write out. */
 async function rasterThrough(
   context: IpcContext,
-  request: { docId: string; page: number; dpi: number; annotations?: RasterAnnotations }
+  request: Parameters<ExporterContext['requestRaster']>[0]
 ): Promise<PageRaster> {
   const response = await context.requestRaster(request);
   if (response.png === null || response.png.byteLength === 0) {
@@ -100,7 +101,8 @@ function recognizeText(
   docId: string,
   bytes: Uint8Array,
   pages: readonly number[],
-  onProgress: (current: number, total: number) => void
+  onProgress: (current: number, total: number) => void,
+  revision?: number
 ): Promise<OpResult<OcrRunDetail>> {
   const service = new OcrService({
     requestRaster: (request) => context.requestRaster(request),
@@ -109,15 +111,24 @@ function recognizeText(
     tempRoot: app.getPath('temp'),
     emitProgress: (progress) => onProgress(progress.current, progress.total),
   });
-  return service.run(docId, bytes, { pages: [...pages], language: SCAN_LANGUAGE, dpi: SCAN_DPI });
+  return service.run(docId, bytes, {
+    pages: [...pages],
+    language: SCAN_LANGUAGE,
+    dpi: SCAN_DPI,
+    revision,
+  });
 }
 
 function exporterContext(context: IpcContext): ExporterContext {
   return {
     requestRaster: (request) => rasterThrough(context, request),
-    requestLayout: (request) => context.requestLayout(request),
-    recognizeText: (docId, bytes, pages, onProgress) =>
-      recognizeText(context, docId, bytes, pages, onProgress),
+    requestLayout: (request) =>
+      context.requestLayout({
+        ...request,
+        // The recognized copy has its own id and revision, independent of the open tab.
+        revision: request.revision ?? openRevision(context.store.session(request.docId)),
+      }),
+    recognizeText: (...args) => recognizeText(context, ...args),
     adopt: async (bytes, fileName) => (await context.store.adopt(bytes, fileName)).id,
     closeDoc: (docId) => context.store.close(docId),
     toJpeg,
@@ -132,17 +143,19 @@ function exporterContext(context: IpcContext): ExporterContext {
 }
 
 function planFor(context: IpcContext, docId: string, options: ExportOptions): Promise<ExportPlan> {
-  const bytes = context.store.bytes(docId);
+  const session = context.store.session(docId);
+  const { bytes, pageCount } = session;
+  const revision = openRevision(session);
   return exportPlan({
     format: options.format,
-    pages: resolvePages(options.pages, context.store.session(docId).pageCount),
+    pages: resolvePages(options.pages, pageCount),
     bytes,
     requestLayout: (page) =>
       rememberedLayout(
         bytes,
         page,
         async (asked) =>
-          (await context.requestLayout({ docId, page: asked, pictures: false })).layout
+          (await context.requestLayout({ docId, revision, page: asked, pictures: false })).layout
       ),
   });
 }
@@ -201,6 +214,7 @@ export function registerExportHandlers(context: IpcContext): void {
     bytesOf: (docId) => context.store.bytes(docId),
     fileNameOf: (docId) => context.store.session(docId).fileName,
     pageCountOf: (docId) => context.store.session(docId).pageCount,
+    revisionOf: (docId) => openRevision(context.store.session(docId)),
     currentVersion: (docId) => context.store.currentVersion(docId),
     emitProgress: (event) => context.emitProgress(IPC.export.progress, event),
     sizeOf: async (path) => (await stat(path)).size,
@@ -220,8 +234,10 @@ export function registerExportHandlers(context: IpcContext): void {
     IPC.export.run,
     async (_event, docId: string, options: ExportOptions): Promise<ExportResult> => {
       assertOutputFits(options);
+      const isCurrent = context.store.currentVersion(docId);
       await requireOutputFolder(options);
       await looked(context, docId, options);
+      if (!isCurrent()) throw new DocumentChangedError();
       const result = await runner.run(docId, options);
       for (const file of result.files) pathGrants.noteWritten(file);
       return withCheckNote(context, docId, options, result);

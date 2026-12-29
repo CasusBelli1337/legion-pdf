@@ -113,6 +113,8 @@ export interface PageLayout {
 
 /** Main asks the renderer for one page's layout, like a raster request. */
 export interface LayoutRequest {
+  /** The open document's revision when main took its bytes. */
+  revision?: number;
   requestId: string;
   docId: string;
   page: number;
@@ -124,6 +126,7 @@ export interface LayoutRequest {
 }
 
 export interface LayoutResponse {
+  revisionMismatch?: boolean;
   requestId: string;
   /** Null when `error` is set. */
   layout: PageLayout | null;

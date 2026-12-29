@@ -8,6 +8,7 @@
  * ops-assembly.ts and registered from here.
  */
 
+import { basename } from 'node:path';
 import { IPC } from '@shared/ipc';
 import type {
   BookmarkNode,
@@ -89,7 +90,6 @@ function registerPageHandlers(context: IpcContext): void {
       () => reorderedPagesMap(options.order)
     )
   );
-
   handle(IPC.ops.rotate, async (_event, docId: string, options: RotateOptions) =>
     keep(
       context,
@@ -99,7 +99,6 @@ function registerPageHandlers(context: IpcContext): void {
       options.pages
     )
   );
-
   handle(IPC.ops.delete, async (_event, docId: string, options: DeletePagesOptions) =>
     keepMoved(
       context,
@@ -107,12 +106,12 @@ function registerPageHandlers(context: IpcContext): void {
       await deletePages(
         context.store.bytes(docId),
         options,
-        reporter(context, docId, 'Deleting pages')
+        reporter(context, docId, 'Deleting pages'),
+        context.store.session(docId).fileName
       ),
       (result) => removedPagesMap(result.pagesIn, options.pages)
     )
   );
-
   handle(IPC.ops.insertBlank, async (_event, docId: string, options: InsertBlankOptions) =>
     keepMoved(
       context,
@@ -136,6 +135,7 @@ async function handleInsertFrom(
   const settings = {
     atPage: options.atPage,
     sourceBytes,
+    sourceName: basename(options.sourceFilePath),
     ...(options.sourcePages === undefined ? {} : { sourcePages: options.sourcePages }),
   };
   const result = await insertPagesFrom(

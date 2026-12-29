@@ -90,18 +90,20 @@ export function storageSeeds(
 function foldOne(
   widget: FormWidget,
   value: unknown,
-  edits: Record<string, string | boolean>
+  edits: Record<string, string | boolean>,
+  keepOriginal: boolean
 ): void {
+  const original = keepOriginal ? undefined : widget.original;
   if (widget.kind === 'checkbox') {
     const checked = value === true;
-    if (checked !== widget.original) edits[widget.name] = checked;
+    if (checked !== original) edits[widget.name] = checked;
   } else if (widget.kind === 'radio') {
     // Only the selected widget names the group's value; false entries are
     // pdf.js clearing the siblings.
-    if (value === true && widget.original !== true && widget.exportValue !== null) {
+    if (value === true && original !== true && widget.exportValue !== null) {
       edits[widget.name] = widget.exportValue;
     }
-  } else if (typeof value === 'string' && value !== widget.original) {
+  } else if (typeof value === 'string' && value !== original) {
     edits[widget.name] = value;
   }
 }
@@ -113,12 +115,16 @@ function foldOne(
  */
 export function foldStorage(
   widgets: readonly FormWidget[],
-  read: (id: string) => { value?: unknown } | undefined
+  read: (id: string) => { value?: unknown } | undefined,
+  writing: Readonly<Record<string, string | boolean>> = {}
 ): Record<string, string | boolean> {
   const edits: Record<string, string | boolean> = {};
   for (const widget of widgets) {
     const entry = read(widget.id);
-    if (entry !== undefined && 'value' in entry) foldOne(widget, entry.value, edits);
+    // Reverting to the old bytes while a different answer is being written is itself an edit.
+    if (entry !== undefined && 'value' in entry) {
+      foldOne(widget, entry.value, edits, Object.hasOwn(writing, widget.name));
+    }
   }
   return edits;
 }

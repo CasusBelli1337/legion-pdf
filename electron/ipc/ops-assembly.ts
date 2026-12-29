@@ -95,7 +95,8 @@ async function handleMerge(
     throw await explainSourceFailure(error, fromDisk(options.sources, sources));
   });
   const docId = await adopt(context, result.bytes, 'Combined.pdf');
-  return { ...result, detail: { ...result.detail, docId, notes: conversionNotes(sources) } };
+  const notes = [...result.detail.notes, ...conversionNotes(sources)];
+  return { ...result, detail: { ...result.detail, docId, notes } };
 }
 
 async function handleSplit(
@@ -107,7 +108,8 @@ async function handleSplit(
   const result = await splitByRanges(
     context.store.bytes(docId),
     options.ranges,
-    reporter(context, docId, 'Splitting')
+    reporter(context, docId, 'Splitting'),
+    fileName
   );
   const partDocIds: string[] = [];
   for (const [index, part] of result.detail.parts.entries()) {
@@ -136,7 +138,8 @@ async function handleExtract(
   const result = await extractPages(
     context.store.bytes(docId),
     options,
-    reporter(context, docId, 'Extracting pages')
+    reporter(context, docId, 'Extracting pages'),
+    fileName
   );
   // The source is only touched when the pages were MOVED out; `sourceBytes` is
   // the rebuilt document in that case and the untouched input otherwise.

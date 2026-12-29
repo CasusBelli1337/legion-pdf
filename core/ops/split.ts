@@ -10,16 +10,16 @@
 
 import { RangeCollapseError } from '@shared/types';
 import type { OpResult, SplitPartsDetail } from '@shared/types';
-import { countPages } from '../pdf-meta';
 import { parsePageRanges } from './page-selection';
-import { loadPdf, savePdf, type ProgressReporter } from './pdf-io';
+import { finish, loadPdf, type ProgressReporter } from './pdf-io';
+import { attachmentNotes } from './attachments';
 import { rebuildFromPages } from './rebuild';
-import { countOf } from '@shared/plural';
 
 export async function splitByRanges(
   bytes: Uint8Array,
   ranges: readonly string[],
-  onProgress?: ProgressReporter
+  onProgress?: ProgressReporter,
+  sourceName?: string
 ): Promise<OpResult<SplitPartsDetail>> {
   const source = await loadPdf(bytes);
   const pagesIn = source.getPageCount();
@@ -29,21 +29,21 @@ export async function splitByRanges(
 
   const parts: Uint8Array[] = [];
   const partPageCounts: number[] = [];
-  const notes: string[] = [];
+  const notes = attachmentNotes(source, sourceName);
 
   for (const [index, spec] of ranges.entries()) {
     const pages = parsePageRanges(spec, pagesIn);
     const part = await rebuildFromPages(source, pages);
-    notes.push(...part.notes);
-    const partBytes = await savePdf(part.document, `part ${index + 1} ("${spec}")`);
-    const written = await countPages(partBytes);
-    if (written !== pages.length) {
-      throw new Error(
-        `Part ${index + 1} ("${spec}") came out with ${countOf(written, 'page')} instead of ${pages.length}.`
-      );
-    }
-    parts.push(partBytes);
-    partPageCounts.push(written);
+    notes.push(...part.notes.map((note) => `Part ${index + 1} – ${note}`));
+    const checked = await finish(
+      part.document,
+      pagesIn,
+      pages.length,
+      undefined,
+      `part ${index + 1} ("${spec}")`
+    );
+    parts.push(checked.bytes);
+    partPageCounts.push(checked.pagesOut);
     onProgress?.(index + 1, ranges.length);
   }
 

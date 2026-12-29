@@ -267,6 +267,35 @@ describe('hidden glyphs in mixed export runs', () => {
     expect(text).not.toContain(SECRET);
   });
 
+  // A hidden word on a slanted line (imitation italics) went out whole: "up" was taken to be
+  // square to the baseline, so the word seemed to stand far above its own line.
+  it.each([
+    ['slanted right', '1 0 0.3 1'],
+    ['slanted left', '1 0 -0.2 1'],
+    ['squeezed', '0.6 0 0 1'],
+    ['turned', '0.8 0.6 -0.6 0.8'],
+    ['turned and slanted', '0.8 0.6 -0.3 0.9'],
+    ['upside down', '-1 0 0 -1'],
+    ['mirrored', '-1 0 0 1'],
+    ['mirrored top to bottom', '1 0 0.1 -1'],
+  ])('leaves a hidden word out of a line that is %s', async (_name, matrix) => {
+    const at = `${matrix} 300 420 Tm`;
+    const hidden = `${at} (${PREFIX} ) Tj 3 Tr (${SECRET}) Tj 0 Tr ( ${SUFFIX}) Tj`;
+    const bytes = await pdfOf(hidden);
+    const { txt, docx, textResult } = await exportBoth(bytes, await layoutsOf(bytes));
+    const text = new TextDecoder().decode(txt);
+    expect(text).not.toContain(SECRET);
+    expect(text.replace(/\s+/g, ' ')).toContain(PREFIX);
+    expect(text.replace(/\s+/g, ' ')).toContain(SUFFIX);
+    expect(textResult.notes.join(' ')).toContain('Left out 1 passage nobody can see');
+    expect(wordTextOf(await documentXmlOf(docx))).not.toContain(SECRET);
+
+    const visible = await pdfOf(`${at} (${PREFIX} ${SUFFIX}) Tj`);
+    const whole = await exportBoth(visible, await layoutsOf(visible));
+    expect(new TextDecoder().decode(whole.txt)).toContain(`${PREFIX} ${SUFFIX}`);
+    expect(whole.textResult.notes).toEqual([]);
+  });
+
   it('keeps a fully visible page byte for byte in both formats', async () => {
     const bytes = await pdfOf(`(${PREFIX} ${SUFFIX}) Tj`);
     const layouts = await layoutsOf(bytes);

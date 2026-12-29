@@ -2,9 +2,10 @@
  * Which glyphs of the document being exported nobody can see, read once per
  * export with the rule Remove hidden information uses (R3-H2). Layouts and
  * pdf.js text are then lined up with these boxes (core/export/unseen-text.ts).
- * A document that cannot be read for this is exported as it is, and said.
+ * A document that cannot be read for this at all is not exported (`readUnseen`).
  */
 
+import type { PDFDocument } from 'pdf-lib';
 import { shownFrame } from '@core/page-frame';
 import {
   inDoubtNote,
@@ -50,19 +51,36 @@ export async function unseenPagesOf(bytes: Uint8Array): Promise<UnseenPage[]> {
  * media box). Measured when a page is exported, so one page whose boxes make
  * no sense does not stop an export of the others.
  */
-async function cornerFinder(bytes: Uint8Array): Promise<(page: number) => PdfPoint> {
-  const pages = (await loadPdf(bytes).catch(() => null))?.getPages() ?? [];
+function cornerFinder(document: PDFDocument): (page: number) => PdfPoint {
+  const pages = document.getPages();
   return (number) => {
     const page = pages[number - 1];
-    if (page === undefined) return { x: 0, y: 0 };
+    // A corner that is only guessed puts the hidden words' places beside the words.
+    if (page === undefined) throw new Error(HIDDEN_CHECK_FAILED);
     const { x, y } = shownFrame(page).crop;
     return { x, y };
   };
 }
 
+export const HIDDEN_CHECK_FAILED =
+  'This document could not be checked for hidden words, so nothing was exported. ' +
+  'Export it as pictures instead: they show only what the page shows.';
+
+/**
+ * What an export to Word or text needs to leave hidden words out. A single page that
+ * cannot be judged is exported and named in the receipt; when the check cannot be made at
+ * all the export stops. It used to go on: another reader could still read the words, and
+ * hidden ones went out with no word about it.
+ */
 export async function readUnseen(bytes: Uint8Array): Promise<UnseenPages> {
-  const found = await unseenPagesOf(bytes);
-  const originOf = await cornerFinder(bytes);
+  const checked = async () => {
+    const document = await loadPdf(bytes, 'document');
+    const glyphs = await unseenGlyphs(document, bookOf(bytes));
+    return { found: glyphs.map(asUnseenPage), originOf: cornerFinder(document) };
+  };
+  const { found, originOf } = await checked().catch((cause: unknown) => {
+    throw new Error(HIDDEN_CHECK_FAILED, { cause });
+  });
   const boxes = new Map(found.map((page) => [page.page, page.boxes]));
   const doubts = new Map(found.map((page) => [page.page, page.doubtful]));
   return {

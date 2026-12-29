@@ -7,6 +7,7 @@
 
 import { visibleSize, shownFrame, pinFrame, uprightSheet } from '@core/page-frame';
 import type { InsertBlankOptions, InsertFromDetail, OpResult } from '@shared/types';
+import { attachmentNotes } from './attachments';
 import { copyPagesAndForm } from './form-carry';
 import { normalizePages } from './page-selection';
 import {
@@ -24,6 +25,7 @@ const MAX_BLANK_PAGES = 500;
 export interface InsertFromSettings {
   atPage: number;
   sourceBytes: Uint8Array;
+  sourceName?: string;
   /** Omit to insert every page of the source. */
   sourcePages?: number[];
 }
@@ -115,6 +117,7 @@ export async function insertPagesFrom(
     onProgress?.(offset + 1, copied.length);
   });
   const notes = insertedPageNotes(settleCopiedPages(document), index, wanted, sourceCount);
+  notes.push(...attachmentNotes(source, settings.sourceName ?? 'the inserted document'));
   const detail = { fieldsRenamed, notes };
   return finish(document, pagesIn, pagesIn + wanted.length, detail, 'document with new pages');
 }

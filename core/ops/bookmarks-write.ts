@@ -6,9 +6,18 @@
  * a stale bookmark title is leaked text, not harmless leftovers.
  */
 
-import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNull, PDFNumber, PDFRef } from 'pdf-lib';
+import {
+  PDFArray,
+  PDFDict,
+  PDFHexString,
+  PDFName,
+  PDFNull,
+  PDFNumber,
+  PDFObjectCopier,
+  PDFRef,
+} from 'pdf-lib';
 import type { PDFDocument, PDFObject } from 'pdf-lib';
-import type { BookmarkNode } from '@shared/types';
+import type { OutlineNode } from './bookmarks-read';
 import { assertPageInRange } from '../pdf-meta';
 
 const MAX_DELETE_NODES = 20_000;
@@ -71,9 +80,29 @@ function destinationFor(
   return destination;
 }
 
+function writeTarget(
+  item: PDFDict,
+  node: OutlineNode,
+  document: PDFDocument,
+  pageRefs: readonly PDFRef[]
+): void {
+  if (!node.noTarget) {
+    item.set(PDFName.of('Dest'), destinationFor(document, node.page, pageRefs));
+    return;
+  }
+  const original = node.unresolved;
+  if (!original) return;
+  const copier = PDFObjectCopier.for(original.context, document.context);
+  for (const key of [PDFName.of('Dest'), PDFName.of('A')]) {
+    const value = original.get(key);
+    if (value !== undefined)
+      item.set(key, original.context === document.context ? value : copier.copy(value));
+  }
+}
+
 function writeItem(
   document: PDFDocument,
-  entry: { node: BookmarkNode; ref: PDFRef },
+  entry: { node: OutlineNode; ref: PDFRef },
   neighbours: { parent: PDFRef; previous?: PDFRef; next?: PDFRef },
   pageRefs: readonly PDFRef[]
 ): number {
@@ -82,7 +111,7 @@ function writeItem(
   item.set(PDFName.of('Parent'), neighbours.parent);
   if (neighbours.previous !== undefined) item.set(PDFName.of('Prev'), neighbours.previous);
   if (neighbours.next !== undefined) item.set(PDFName.of('Next'), neighbours.next);
-  item.set(PDFName.of('Dest'), destinationFor(document, entry.node.page, pageRefs));
+  writeTarget(item, entry.node, document, pageRefs);
 
   const children = writeSiblings(document, entry.node.children, entry.ref, pageRefs);
   if (children !== undefined) {
@@ -96,7 +125,7 @@ function writeItem(
 
 function writeSiblings(
   document: PDFDocument,
-  nodes: readonly BookmarkNode[],
+  nodes: readonly OutlineNode[],
   parent: PDFRef,
   pageRefs: readonly PDFRef[]
 ): WrittenSiblings | undefined {
@@ -117,7 +146,7 @@ function writeSiblings(
   return { first: first.ref, last: last.ref, count };
 }
 
-function assertPagesExist(tree: readonly BookmarkNode[], pageCount: number): void {
+function assertPagesExist(tree: readonly OutlineNode[], pageCount: number): void {
   for (const node of tree) {
     assertPageInRange(node.page, pageCount, 'bookmark page');
     assertPagesExist(node.children, pageCount);
@@ -128,7 +157,7 @@ function assertPagesExist(tree: readonly BookmarkNode[], pageCount: number): voi
  * Replaces the document outline with `tree` and returns how many bookmarks were
  * written. An empty tree is a legitimate instruction — it removes them all.
  */
-export function writeOutline(document: PDFDocument, tree: readonly BookmarkNode[]): number {
+export function writeOutline(document: PDFDocument, tree: readonly OutlineNode[]): number {
   assertPagesExist(tree, document.getPageCount());
   removeOutline(document);
   if (tree.length === 0) return 0;

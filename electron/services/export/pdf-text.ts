@@ -12,7 +12,7 @@
 
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, sep } from 'node:path';
+import { dirname, join } from 'node:path';
 import { itemSpan, spanTouches } from '@shared/unseen-text';
 import type { PdfRect } from '@shared/types';
 import { exportTextFilter } from '@core/export/export-glyphs';
@@ -61,10 +61,19 @@ const resolver = createRequire(import.meta.url);
  * in some packaged layouts, and extraction still works without them, so this
  * answers undefined rather than failing the export.
  */
+/**
+ * pdfjs refuses a font folder that does not end in a forward slash, whatever the system's own
+ * separator is. Ending it with Windows' backslash made every plain-text export fail there
+ * ("Invalid factory url ... must include trailing slash") up to 0.10.2.
+ */
+export function fontFolderUrl(directory: string): string {
+  return directory.endsWith('/') ? directory : `${directory}/`;
+}
+
 function standardFontsPath(): string | undefined {
   try {
     const directory = join(dirname(resolver.resolve('pdfjs-dist/package.json')), 'standard_fonts');
-    return existsSync(directory) ? directory + sep : undefined;
+    return existsSync(directory) ? fontFolderUrl(directory) : undefined;
   } catch {
     return undefined;
   }

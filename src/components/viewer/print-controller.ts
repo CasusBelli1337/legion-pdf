@@ -14,7 +14,8 @@
  * print-layout.ts for why leaving the size to Chromium printed every page twice.
  */
 
-import { useAppStore, getSessionBytes } from '../../app/store';
+import { useAppStore } from '../../app/store';
+import { sessionArrived } from '../../lib/session-arrived';
 import type { PDFDocumentProxy } from '../../lib/pdfjs';
 import { printLayersOf } from '../../lib/print-layers';
 import { acquireDocument, releaseDocument } from './pdf-document-cache';
@@ -106,10 +107,15 @@ async function renderPageImage(
  * whether the dialog was used or cancelled.
  */
 export async function preparePrint(docId: string): Promise<void> {
-  const bytes = getSessionBytes(docId);
-  if (bytes === undefined) throw new Error('That document is not open any more.');
-  const store = useAppStore.getState();
   const mine = ++generation;
+  // A move may already be complete in main but still on its way to the tab.
+  const source = await window.librarius.file.read(docId);
+  const store = useAppStore.getState();
+  const tab = store.sessions.find((session) => session.id === docId);
+  if (!tab) throw new Error('That document is not open any more.');
+  sessionArrived(source);
+  const bytes =
+    source.revision !== undefined && tab.revision === source.revision ? tab.bytes : source.bytes;
   const pdf = await acquireDocument(bytes);
   try {
     const total = pdf.numPages;

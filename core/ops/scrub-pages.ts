@@ -15,15 +15,21 @@
  * stowaways are then unreachable and the save leaves them out.
  */
 
-import { PDFDict, PDFName, PDFNumber } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFName, PDFNumber } from 'pdf-lib';
 import type { PDFDocument, PDFRef } from 'pdf-lib';
+import { unhookAssociatedFiles } from './associated-files';
+import { nameAt } from './scrub-items-trees';
 import { rewriteRefsEverywhere } from './scrub-reachable';
 import { templatePageTags } from './scrub-templates';
 
 const SOURCE_PAGE = PDFName.of('LibrariusSourcePage');
 
-/** Stamps each page of a throwaway source document with its 1-based number. */
+/**
+ * Stamps each page of a throwaway source document with its 1-based number, and
+ * unhooks the files that hang on its pages: every copy of pages starts here.
+ */
 export function tagSourcePages(source: PDFDocument): void {
+  unhookAssociatedFiles(source);
   source.getPages().forEach((page, index) => {
     page.node.set(SOURCE_PAGE, PDFNumber.of(index + 1));
   });
@@ -32,6 +38,31 @@ export function tagSourcePages(source: PDFDocument): void {
 function sourcePageOf(object: unknown): number | undefined {
   if (!(object instanceof PDFDict)) return undefined;
   return object.lookupMaybe(SOURCE_PAGE, PDFNumber)?.asNumber();
+}
+
+function linkedSourcePage(link: PDFDict): number | undefined {
+  const action = link.lookup(PDFName.of('A'));
+  const dest =
+    action instanceof PDFDict && nameAt(action, 'S') === 'GoTo'
+      ? action.lookup(PDFName.of('D'))
+      : link.lookup(PDFName.of('Dest'));
+  return dest instanceof PDFArray ? sourcePageOf(dest.lookup(0)) : undefined;
+}
+
+// Removing the target reference alone leaves a broken link and its tooltip.
+// Only copied pages carry stamps. The host's own links stay untouched.
+function cutMissingLinks(document: PDFDocument, realPage: ReadonlyMap<number, PDFRef>): void {
+  for (const { node } of document.getPages()) {
+    if (sourcePageOf(node) === undefined) continue;
+    const entries = node.Annots();
+    if (!entries) continue;
+    for (let index = entries.size() - 1; index >= 0; index -= 1) {
+      const link = entries.lookup(index);
+      if (!(link instanceof PDFDict) || nameAt(link, 'Subtype') !== 'Link') continue;
+      const target = linkedSourcePage(link);
+      if (target !== undefined && !realPage.has(target)) entries.remove(index);
+    }
+  }
 }
 
 /**
@@ -58,6 +89,7 @@ export function settleStowawayPages(
     if (source !== undefined && !realTags.has(ref.tag)) stowaways.set(ref.tag, source);
   }
 
+  if (stowaways.size > 0) cutMissingLinks(document, realPage);
   rewriteRefsEverywhere(document.context, (ref) => {
     const source = stowaways.get(ref.tag);
     if (source === undefined) return undefined;

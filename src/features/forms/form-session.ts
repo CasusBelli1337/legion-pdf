@@ -10,17 +10,23 @@
  */
 
 import { useEffect } from 'react';
-import { useAppStore } from '@renderer/app/store';
+import { getSessionBytes, useAppStore } from '@renderer/app/store';
+import { isDocumentFor } from '@renderer/components/viewer/pdf-document-cache';
 import type { PDFDocumentProxy } from '@renderer/lib/pdfjs';
 import { fieldNameCount, foldStorage, storageSeeds, widgetsOf } from './field-map';
 import type { FormWidget, RawFieldObject } from './field-map';
 import { editsFor, useFormStore } from './form-store';
+import { answersBeingWritten, answersJustWritten } from './save-filling';
 
 export interface FormSession {
   widgets: readonly FormWidget[];
 }
 
 const sessions = new WeakMap<PDFDocumentProxy, Promise<FormSession>>();
+
+export function isCurrentFormDocument(document: PDFDocumentProxy, docId: string): boolean {
+  return isDocumentFor(document, getSessionBytes(docId));
+}
 
 /**
  * An answer whose field is gone (the pages it came in on were undone) has
@@ -41,11 +47,10 @@ async function buildSession(document: PDFDocumentProxy, docId: string): Promise<
     RawFieldObject[]
   > | null;
   const widgets = fieldObjects === null ? [] : widgetsOf(fieldObjects);
+  if (!isCurrentFormDocument(document, docId)) return { widgets };
   useFormStore.getState().setFieldCount(docId, fieldNameCount(widgets));
   dropOrphans(docId, widgets);
-  for (const [id, value] of storageSeeds(widgets, editsFor(docId))) {
-    document.annotationStorage.setValue(id, value);
-  }
+  seedAnswers({ widgets }, document, docId);
   return { widgets };
 }
 
@@ -73,18 +78,46 @@ export function useFormSession(document: PDFDocumentProxy | null, docId: string)
   }, [document, docId]);
 }
 
+/** Puts today's answers into a page about to be shown: some can be newer than its session. */
+export function seedAnswers(
+  session: FormSession,
+  document: PDFDocumentProxy,
+  docId: string
+): ReturnType<typeof storageSeeds> {
+  const seeds = storageSeeds(session.widgets, editsFor(docId));
+  for (const [id, value] of seeds) document.annotationStorage.setValue(id, value);
+  return seeds;
+}
+
 /**
  * Fold what pdf.js's inputs have written into annotationStorage back into the
  * form store. Wired to input/change events on each page's annotation layer.
+ *
+ * `typedIn` is the field the event came from. After a save the old page stays on
+ * screen, and takes typing, until the new one is drawn: from it only that one
+ * field counts, because everything else it holds is from before.
  */
 export function syncStorageIntoStore(
   session: FormSession,
   document: PDFDocumentProxy,
-  docId: string
+  docId: string,
+  typedIn?: string
 ): void {
-  const edits = foldStorage(session.widgets, (id) => {
+  const read = (id: string) => {
     const raw = document.annotationStorage.getRawValue(id) as { value?: unknown } | undefined;
     return raw;
-  });
+  };
+  if (!isCurrentFormDocument(document, docId)) {
+    const field = session.widgets.filter(({ id }) => id === typedIn);
+    const typed = foldStorage(field, read, Object.fromEntries(field.map(({ name }) => [name, ''])));
+    const saved = answersJustWritten(docId);
+    // Leaving a field reports its value again. The one just saved is no new answer.
+    const next = Object.entries({ ...editsFor(docId), ...typed }).filter(
+      ([name, value]) => !(name in typed) || saved[name] !== value
+    );
+    useFormStore.getState().replaceEdits(docId, Object.fromEntries(next));
+    return;
+  }
+  const edits = foldStorage(session.widgets, read, answersBeingWritten(docId));
   useFormStore.getState().replaceEdits(docId, edits);
 }

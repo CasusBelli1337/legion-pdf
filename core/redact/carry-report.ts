@@ -11,18 +11,13 @@ import type { RemovedAnnotation } from '@shared/types';
 import { pageAnnotations, removeAnnotations } from '@core/ops';
 import { quotes } from './carriers';
 import { unsearchablePinnedFiles } from './carrier-attachments';
-import { annotationEntries, treeLeaves } from './carrier-walkers';
+import { embeddedFileCount } from '@core/ops/attachments';
+import { annotationEntries } from './carrier-walkers';
 
 function catalogHas(document: PDFDocument, ...path: string[]): boolean {
   let at: PDFDict | undefined = document.catalog;
   for (const key of path.slice(0, -1)) at = at?.lookupMaybe(PDFName.of(key), PDFDict);
   return at?.has(PDFName.of(path[path.length - 1] ?? '')) === true;
-}
-
-function embeddedFileCount(document: PDFDocument): number {
-  const names = document.catalog.lookupMaybe(PDFName.of('Names'), PDFDict);
-  const tree = names?.lookupMaybe(PDFName.of('EmbeddedFiles'), PDFDict);
-  return treeLeaves(document, tree, 'Names').length / 2;
 }
 
 /**

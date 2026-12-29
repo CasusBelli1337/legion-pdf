@@ -1,7 +1,7 @@
 {
   "name": "legion-librarius",
   "productName": "Legion PDF",
-  "version": "0.10.2",
+  "version": "0.10.3",
   "private": true,
   "description": "Legion PDF: a lightweight PDF editor for litigation attorneys",
   "license": "AGPL-3.0-only",
@@ -21,6 +21,7 @@
     "build:win": "electron-vite build && electron-builder --win nsis",
     "test": "vitest run",
     "test:word": "vitest run --config vitest.word.config.ts",
+    "word:gate": "node qa/word-gate.mjs",
     "release:proof": "bash qa/release-proof.sh",
     "corpus:word": "WORD_CORPUS=1 vitest run --config vitest.word.config.ts qa/word-export/corpus.build.test.ts",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",

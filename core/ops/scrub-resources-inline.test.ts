@@ -109,6 +109,13 @@ describe('tokensSteppingImages – where an inline image ends', () => {
 });
 
 describe('namesInContent – which operators name which resources', () => {
+  it('takes a tag, or a name inside a property list written on the spot, for no resource', () => {
+    const content =
+      '/Span /Span BDC EMC /Span /Safe BDC EMC /Tag << /Secret /Other >> DP /OC /L1 % >>\n BDC';
+    const names = namesInContent(latin1(content), noSpaces);
+    expect([...(names?.used.get('Properties') ?? [])]).toEqual(['Span', 'Safe', 'L1']);
+  });
+
   it('files every resource-naming operator under its category', () => {
     const content = [
       '/GS1 gs /CS1 cs /CS2 CS /Pattern cs /P1 scn 0.5 /P2 SCN /Sh1 sh',
@@ -125,7 +132,7 @@ describe('namesInContent – which operators name which resources', () => {
       Shading: ['Sh1'],
       Font: ['F1'],
       XObject: ['Im1'],
-      Properties: ['L1', 'OC', 'Props', 'Tag'],
+      Properties: ['L1', 'Props'],
     });
     expect(names?.inlineImages).toBe(false);
   });

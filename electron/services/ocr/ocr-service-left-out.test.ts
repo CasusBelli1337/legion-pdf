@@ -79,3 +79,10 @@ describe('OcrService.run with a page too large to draw', () => {
     expect(requestRaster).not.toHaveBeenCalled();
   });
 });
+
+it('asks for the starting revision on every picture, including after filtering pages', async () => {
+  const { service, requestRaster } = await serviceRefusing([2]);
+  await service.run('doc-1', await threePages(), { ...ALL, revision: 7 });
+  expect(requestRaster).toHaveBeenCalledTimes(2);
+  for (const [request] of requestRaster.mock.calls) expect(request).toMatchObject({ revision: 7 });
+});

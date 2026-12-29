@@ -6,6 +6,8 @@
 
 import { rasterFrame } from '@shared/raster-frame';
 import type { RasterAnnotations, RasterFrame, RasterRequest, RasterResponse } from '@shared/types';
+import { bytesAtRevision, PageNotReadyError } from '@shared/page-revision';
+import type { DocumentSession } from '@shared/types';
 import type { Unsubscribe } from '@shared/bridge';
 import { DetachedDocuments } from './detached-raster';
 import { FIXED_SCALE, fixedScaleCanvas } from './fixed-scale';
@@ -119,22 +121,28 @@ async function renderPage(
  */
 async function answer(
   request: RasterRequest,
-  getBytes: (docId: string) => Uint8Array | undefined,
+  getSession: (docId: string) => DocumentSession | undefined,
   detached: DetachedDocuments
 ): Promise<RasterResponse> {
-  const bytes = request.redaction ? undefined : getBytes(request.docId);
+  const session = request.redaction ? undefined : getSession(request.docId);
   const annotations = request.annotations ?? 'all';
   const { page, dpi, layers } = request;
   const raster =
-    bytes === undefined
+    session === undefined
       ? await renderPage(
-          await detached.open(request.docId, request.redaction),
+          await detached.open(request.docId, request.redaction ?? request.revision),
           page,
           dpi,
           annotations,
           layers
         )
-      : await rasterizePage(bytes, page, dpi, annotations, layers);
+      : await rasterizePage(
+          bytesAtRevision(session, request.revision),
+          page,
+          dpi,
+          annotations,
+          layers
+        );
   const { frame, ...image } = raster;
   return { requestId: request.requestId, ...image, ...(request.redaction ? { frame } : {}) };
 }
@@ -144,7 +152,7 @@ async function answer(
  * the returned function unsubscribes and drops any detached document.
  */
 export function registerRasterResponder(
-  getBytes: (docId: string) => Uint8Array | undefined
+  getSession: (docId: string) => DocumentSession | undefined
 ): Unsubscribe {
   const detached = new DetachedDocuments();
   const unsubscribe = window.librarius.raster.onRequest((request) => {
@@ -152,12 +160,13 @@ export function registerRasterResponder(
       void detached.forget(request.docId);
       return;
     }
-    void answer(request, getBytes, detached)
+    void answer(request, getSession, detached)
       .catch((error: unknown) => ({
         requestId: request.requestId,
         png: null,
         widthPx: 0,
         heightPx: 0,
+        ...(error instanceof PageNotReadyError ? { revisionMismatch: true } : {}),
         error: error instanceof Error ? error.message : String(error),
       }))
       .then((response) => window.librarius.raster.respond(response));

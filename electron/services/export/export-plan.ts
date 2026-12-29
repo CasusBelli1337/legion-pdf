@@ -15,6 +15,7 @@
  * answer is skipped rather than taking the whole preview down with it.
  */
 
+import { nullUnlessChanged } from './one-version';
 import { detectTextLayer } from '@core/ocr';
 import { picturePagesOf, pleadingOf } from '@core/export';
 import type { ExportFormat, ExportPlan, OcrDetectResult, PageLayout } from '@shared/types';
@@ -84,8 +85,8 @@ export interface PlanInput {
 async function layoutOrNull(input: PlanInput, page: number): Promise<PageLayout | null> {
   try {
     return await input.requestLayout(page);
-  } catch {
-    return null;
+  } catch (error) {
+    return nullUnlessChanged(error);
   }
 }
 

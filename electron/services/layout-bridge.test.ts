@@ -96,3 +96,29 @@ describe('MainLayoutBridge', () => {
     await expect(slow.request({ docId: 'doc', page: 2 })).rejects.toThrow(/took too long/);
   });
 });
+
+it('retries the same revision through the guarded channel until the tab catches up', async () => {
+  vi.useFakeTimers();
+  try {
+    let behind = true;
+    const { window, send } = windowThatAnswers(() =>
+      behind ? { revisionMismatch: true, error: 'Updating' } : { layout: LAYOUT }
+    );
+    const bridge = new MainLayoutBridge(() => window);
+    const request = { docId: 'doc', page: 1, revision: 0, pictures: false };
+    const answer = bridge.request(request);
+    await vi.advanceTimersByTimeAsync(0);
+    behind = false;
+    await vi.advanceTimersByTimeAsync(500);
+    expect((await answer).layout).toEqual(LAYOUT);
+    expect(send).toHaveBeenCalledTimes(2);
+    const ids = send.mock.calls.map(([, sent]) => {
+      expect(sent).toMatchObject(request);
+      return sent.requestId;
+    });
+    expect(new Set(ids).size).toBe(2);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});

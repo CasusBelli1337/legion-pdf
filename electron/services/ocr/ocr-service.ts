@@ -48,9 +48,12 @@ export interface OcrProgress {
   message?: string;
 }
 
+type RunOptions = OcrOptions & { revision?: number };
+
 export interface OcrServiceDeps {
   requestRaster(request: {
     docId: string;
+    revision?: number;
     page: number;
     dpi: number;
     annotations?: RasterAnnotations;
@@ -114,9 +117,9 @@ function withConfidence(
  * whole run. Nothing to draw at all is said as the reason, not an empty run.
  */
 function drawablePages(
-  options: OcrOptions,
+  options: RunOptions,
   tooLarge: readonly number[]
-): { options: OcrOptions; leftOut: number[] } {
+): { options: RunOptions; leftOut: number[] } {
   const refused = new Set(tooLarge);
   const leftOut = options.pages.filter((page) => refused.has(page));
   if (leftOut.length === 0) return { options, leftOut };
@@ -163,7 +166,7 @@ export class OcrService {
     this.runs.get(docId)?.abort();
   }
 
-  async run(docId: string, bytes: Uint8Array, asked: OcrOptions): Promise<OpResult<OcrRunDetail>> {
+  async run(docId: string, bytes: Uint8Array, asked: RunOptions): Promise<OpResult<OcrRunDetail>> {
     const detected = await this.detect(bytes);
     assertOptions(asked, detected.pageCount);
     const { options, leftOut } = drawablePages(asked, this.deps.pagesTooLargeToDraw?.(docId) ?? []);
@@ -188,7 +191,7 @@ export class OcrService {
   private async readAll(
     docId: string,
     bytes: Uint8Array,
-    options: OcrOptions,
+    options: RunOptions,
     signal: AbortSignal
   ): Promise<OcrPageWords[]> {
     const { measureMachine, measureEveryMs: lookAgainMs, keepsPages: kept = false } = this.deps;
@@ -218,7 +221,7 @@ export class OcrService {
 
   private async recognize(
     docId: string,
-    options: OcrOptions,
+    options: RunOptions,
     read: ReadPages,
     signal: AbortSignal
   ): Promise<OcrPageWords[]> {
@@ -236,7 +239,8 @@ export class OcrService {
       language,
       workspace,
       location,
-      requestRaster: deps.requestRaster,
+      requestRaster: (request: Parameters<OcrServiceDeps['requestRaster']>[0]) =>
+        deps.requestRaster({ ...request, revision: options.revision }),
       runHocr: deps.runHocr ?? runTesseractHocr,
       keepClear: deps.keepClear,
     };

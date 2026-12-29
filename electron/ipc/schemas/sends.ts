@@ -47,6 +47,7 @@ const rasterResponse = z.strictObject({
   widthPx: count,
   heightPx: count,
   frame: rasterFrame.optional(),
+  revisionMismatch: flag.optional(),
   error: failure.optional(),
 });
 
@@ -116,6 +117,7 @@ const layout = z.strictObject({
 const layoutResponse = z.strictObject({
   requestId: mintedId,
   layout: layout.nullable(),
+  revisionMismatch: flag.optional(),
   error: failure.optional(),
 });
 

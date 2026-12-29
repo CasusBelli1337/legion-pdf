@@ -58,7 +58,7 @@ function bookmarkLevel(depth: number): z.ZodType<BookmarkNode> {
     depth >= MAX_BOOKMARK_DEPTH
       ? z.array(z.never()).max(0)
       : z.array(z.lazy(() => bookmarkLevel(depth + 1))).max(MAX_BOOKMARKS);
-  return z.strictObject({ title: label, page, children });
+  return z.strictObject({ title: label, page, noTarget: flag.optional(), children });
 }
 
 function countNodes(nodes: readonly BookmarkNode[]): number {

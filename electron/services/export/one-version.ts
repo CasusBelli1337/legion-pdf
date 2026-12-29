@@ -9,6 +9,7 @@
  * recognition was taken from the first version and cannot change.
  */
 
+import { PageNotReadyError } from '@shared/page-revision';
 import type { ExporterContext } from './exporter';
 
 export const CHANGED_DURING_EXPORT =
@@ -25,28 +26,31 @@ export class DocumentChangedError extends Error {
 
 /** For a reader that takes null for a page that failed. */
 export function nullUnlessChanged(error: unknown): null {
-  if (error instanceof DocumentChangedError) throw error;
+  if (error instanceof DocumentChangedError || error instanceof PageNotReadyError) throw error;
   return null;
 }
 
 export function fromOneVersion(
   docId: string,
   isCurrent: () => boolean,
-  context: ExporterContext
+  context: ExporterContext,
+  revision: number
 ): ExporterContext {
-  let hasMixed = false;
-  const held = async <T>(asked: string, answer: Promise<T>): Promise<T> => {
-    const page = await answer;
-    if (asked !== docId) return page;
-    hasMixed ||= !isCurrent();
-    if (hasMixed) throw new DocumentChangedError();
-    return page;
+  const held = async <T>(asked: string, read: (revision?: number) => Promise<T>): Promise<T> => {
+    if (asked !== docId) return read();
+    if (!isCurrent()) throw new DocumentChangedError();
+    const answer = await read(revision);
+    if (!isCurrent()) throw new DocumentChangedError();
+    return answer;
   };
   return {
     ...context,
-    requestRaster: (request) => held(request.docId, context.requestRaster(request)),
-    requestLayout: (request) => held(request.docId, context.requestLayout(request)),
+    requestRaster: (request) =>
+      held(request.docId, (revision) => context.requestRaster({ ...request, revision })),
+    requestLayout: (request) =>
+      held(request.docId, (revision) => context.requestLayout({ ...request, revision })),
     // Recognition photographs the open document too, page by page.
-    recognizeText: (asked, ...rest) => held(asked, context.recognizeText(asked, ...rest)),
+    recognizeText: (asked, bytes, pages, progress) =>
+      held(asked, (revision) => context.recognizeText(asked, bytes, pages, progress, revision)),
   };
 }

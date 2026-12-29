@@ -73,6 +73,7 @@ export interface CenturionThread {
   attempt: number;
   status: CenturionStatus;
   error: string | null;
+  historyNotice?: string;
   contextMode: ContextMode;
   rangeFrom: number;
   rangeTo: number;
@@ -100,6 +101,7 @@ export interface CenturionState extends CenturionSetup {
   setRange(docId: string, from: number, to: number): void;
   setToolsEnabled(docId: string, enabled: boolean): void;
   startAsk(docId: string, question: string): void;
+  setHistoryNotice(docId: string, historyNotice: string): void;
   applyChunk(chunk: AiChunk): void;
   /** Local, optimistic: the attorney pressed Approve and the work has begun. */
   markCardRunning(cardId: string): void;
@@ -251,7 +253,10 @@ function patchCardEverywhere(
 
 function threadActions(
   set: Setter
-): Pick<CenturionState, 'setContextMode' | 'setRange' | 'setToolsEnabled' | 'clearThread'> {
+): Pick<
+  CenturionState,
+  'setContextMode' | 'setRange' | 'setToolsEnabled' | 'setHistoryNotice' | 'clearThread'
+> {
   return {
     setContextMode: (docId, contextMode) =>
       set((state) => withThread(state, docId, (thread) => ({ ...thread, contextMode }))),
@@ -261,6 +266,11 @@ function threadActions(
 
     setToolsEnabled: (docId, toolsEnabled) =>
       set((state) => withThread(state, docId, (thread) => ({ ...thread, toolsEnabled }))),
+
+    setHistoryNotice: (docId, historyNotice) =>
+      set((state) =>
+        state.stopping ? {} : withThread(state, docId, (thread) => ({ ...thread, historyNotice }))
+      ),
 
     clearThread: (docId) =>
       set((state) => ({
@@ -293,6 +303,7 @@ function askActions(set: Setter): AskActions {
           entries: [...thread.entries, turn('user', question)],
           status: 'working',
           error: null,
+          historyNotice: undefined,
         })),
       })),
 

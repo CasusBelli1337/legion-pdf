@@ -13,6 +13,8 @@
 import { randomUUID } from 'node:crypto';
 import { availableParallelism } from 'node:os';
 import type { BrowserWindow } from 'electron';
+import { PageNotReadyError } from '@shared/page-revision';
+import { whenPageReady } from './page-ready';
 import { IPC } from '@shared/ipc';
 import { listen } from '../ipc/guard';
 import type { RasterRequest, RasterResponse } from '@shared/types';
@@ -58,6 +60,10 @@ export class MainRasterBridge {
 
   /** Resolves with PNG bytes for one page, or rejects loudly — never an empty raster. */
   request(request: PageRequest): Promise<RasterResponse> {
+    return whenPageReady(() => this.ask(request));
+  }
+
+  private ask(request: PageRequest): Promise<RasterResponse> {
     return new Promise<RasterResponse>((resolve, reject) => {
       this.waiting.push({ request, resolve, reject });
       this.advance();
@@ -123,6 +129,10 @@ export class MainRasterBridge {
   private settle(response: RasterResponse): void {
     const job = this.finish(response.requestId);
     if (job === undefined) return;
+    if (response.revisionMismatch) {
+      job.reject(new PageNotReadyError());
+      return;
+    }
     if (response.error !== undefined) {
       job.reject(new Error(response.error));
       return;

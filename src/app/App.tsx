@@ -25,7 +25,7 @@ import { keepOneToolOn } from './shell/one-tool';
 import { toggleSidePanel } from './shell/layout-store';
 import { shellKeyAction, type ShellKeyAction } from './shell/shell-keys';
 import { selectTool } from './tool-actions';
-import { getSessionBytes } from './store';
+import { useAppStore } from './store';
 import { FirstUseHint } from './shell/first-hint';
 import { QuickTools } from './shell/quick-tools';
 import { StatusFooter } from './shell/status-footer';
@@ -40,9 +40,13 @@ const ON_KEY: Record<ShellKeyAction, () => void> = {
   'side-panel': () => toggleSidePanel(),
 };
 
+function sessionFor(docId: string) {
+  return useAppStore.getState().sessions.find((session) => session.id === docId);
+}
+
 function useShellWiring(): void {
-  useEffect(() => registerRasterResponder(getSessionBytes), []);
-  useEffect(() => registerLayoutResponder(getSessionBytes), []);
+  useEffect(() => registerRasterResponder(sessionFor), []);
+  useEffect(() => registerLayoutResponder(sessionFor), []);
   useEffect(() => window.librarius.app.onMenuAction(runMenuAction), []);
   useEffect(() => keepOneToolOn(), []);
   // Quit and window close ask here first: marks and typed answers live only in this zone.

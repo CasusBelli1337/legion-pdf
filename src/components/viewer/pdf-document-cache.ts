@@ -29,6 +29,7 @@ import type { PDFDocumentProxy } from '../../lib/pdfjs';
 interface CacheEntry {
   refs: number;
   document: Promise<PDFDocumentProxy>;
+  proxy?: PDFDocumentProxy;
 }
 
 const entries = new Map<Uint8Array, CacheEntry>();
@@ -49,9 +50,20 @@ export function acquireDocument(bytes: Uint8Array): Promise<PDFDocumentProxy> {
     existing.refs += 1;
     return existing.document;
   }
-  const entry: CacheEntry = { refs: 1, document: loadDocument(bytes) };
+  const entry: CacheEntry = {
+    refs: 1,
+    document: loadDocument(bytes).then((proxy) => {
+      entry.proxy = proxy;
+      return proxy;
+    }),
+  };
   entries.set(bytes, entry);
   return entry.document;
+}
+
+/** A page can still show a proxy after the tab has moved on to other bytes. */
+export function isDocumentFor(document: PDFDocumentProxy, bytes: Uint8Array | undefined): boolean {
+  return bytes !== undefined && entries.get(bytes)?.proxy === document;
 }
 
 export function releaseDocument(bytes: Uint8Array): void {

@@ -109,6 +109,23 @@ describe('ops:merge with a web page among the files', () => {
     ]);
   });
 
+  it('includes both attachment and conversion notices', async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage();
+    await doc.attach(Buffer.from('Sample'), 'Table.txt');
+    const brief = await seed('Exhibit A.pdf', await doc.save());
+    const page = await seed('notice.html', '<p>Notice</p>');
+    const result = await merge({
+      sources: [{ filePath: brief }, { filePath: page }],
+      preserveBookmarks: false,
+    });
+    expect(result.detail.notes).toEqual([
+      'The 1 file attached to Exhibit A.pdf was not carried over.',
+      `notice.html: ${REFUSED}`,
+      `notice.html: ${FROM_INTERNET}`,
+    ]);
+  });
+
   it('says nothing extra when nothing was left out', async () => {
     const brief = await seed('reply.pdf', await onePagePdf());
     const plain = await seed('cover.html', '<p>Cover sheet</p>');

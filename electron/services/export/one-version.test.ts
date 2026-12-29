@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { reorderPages } from '@core/ops';
 import { encodeRgbPng } from '@core/redact';
 import type { ExportOptions, PageLayout } from '@shared/types';
+import { openRevision, PageNotReadyError } from '@shared/page-revision';
 import { DocStore } from '../doc-store';
 import type { ExporterContext } from './exporter';
 import { ExportRunner } from './export-runner';
@@ -37,27 +38,36 @@ function layoutOf(page: number, width: number): PageLayout {
 }
 
 /** Three pages that can be told apart by their width. */
-async function setUp(onRead: (page: number, move: () => Promise<void>) => Promise<void>) {
+async function movableDocument() {
   const document = await PDFDocument.create();
   const font = await document.embedFont(StandardFonts.TimesRoman);
   for (const width of WIDTHS)
     document.addPage([width, 400]).drawText(sentence(width), { x: 40, y: 300, size: 12, font });
   const store = new DocStore({ recentFilePath: 'unused.json' });
-  const { id } = await store.adopt(await document.save(), 'Violet.pdf');
+  const original = await store.adopt(await document.save(), 'Violet.pdf');
+  const { id } = original;
   const move = async (): Promise<void> => {
     const { bytes } = await reorderPages(store.bytes(id), { order: [2, 1, 3] });
     await store.setBytes(id, bytes, undefined, undefined, [2, 1, 3]);
   };
-  const widthOf = async (page: number): Promise<number> => {
-    const width = (await PDFDocument.load(store.bytes(id))).getPage(page - 1).getWidth();
+  return { store, original, id, move };
+}
+
+async function setUp(onRead: (page: number, move: () => Promise<void>) => Promise<void>) {
+  const { store, original, id, move } = await movableDocument();
+  const widthOf = async ({ page, revision }: { page: number; revision?: number }) => {
+    // An unqualified request gets the tab's old copy until the new session arrives.
+    const current = store.session(id);
+    const bytes = revision === current.revision ? current.bytes : original.bytes;
+    const width = (await PDFDocument.load(bytes)).getPage(page - 1).getWidth();
     await onRead(page, move);
     return width;
   };
   const written = new Map<string, Uint8Array>();
   const read: number[] = [];
   const context: ExporterContext = {
-    requestRaster: async ({ page }) => {
-      const width = await widthOf(page);
+    requestRaster: async (request) => {
+      const width = await widthOf(request);
       read.push(width);
       const rgb = new Uint8Array(width * 3).fill(255);
       return {
@@ -66,10 +76,10 @@ async function setUp(onRead: (page: number, move: () => Promise<void>) => Promis
         heightPx: 1,
       };
     },
-    requestLayout: async ({ page }) => {
-      const width = await widthOf(page);
+    requestLayout: async (request) => {
+      const width = await widthOf(request);
       read.push(width);
-      return { requestId: 'layout', layout: layoutOf(page, width) };
+      return { requestId: 'layout', layout: layoutOf(request.page, width) };
     },
     recognizeText: () => Promise.reject(new Error('Not used here.')),
     adopt: () => Promise.reject(new Error('Not used here.')),
@@ -84,11 +94,12 @@ async function setUp(onRead: (page: number, move: () => Promise<void>) => Promis
     bytesOf: (docId) => store.bytes(docId),
     fileNameOf: () => 'Violet.pdf',
     pageCountOf: () => WIDTHS.length,
+    revisionOf: (docId) => openRevision(store.session(docId)),
     currentVersion: (docId) => store.currentVersion(docId),
     emitProgress: () => undefined,
     sizeOf: async (path) => written.get(path)?.byteLength ?? (await stat(path)).size,
   });
-  return { runner, id, written, read };
+  return { runner, id, written, read, move, context };
 }
 
 let folder = '';
@@ -104,6 +115,33 @@ const asked = (format: 'docx' | 'png'): ExportOptions => ({
 });
 
 describe('an export whose document changes under it', () => {
+  it.each(['docx', 'png'] as const)(
+    'writes no %s file if the window never catches up',
+    async (format) => {
+      const { runner, id, move, context, written } = await setUp(async () => undefined);
+      await move();
+      const behind = async (): Promise<never> => {
+        throw new PageNotReadyError();
+      };
+      context.requestLayout = behind;
+      context.requestRaster = behind;
+      await expect(runner.run(id, asked(format))).rejects.toThrow(/still updating/);
+      expect(await readdir(folder)).toEqual([]);
+      expect(written.size).toBe(0);
+    }
+  );
+
+  it.each(['docx', 'png'] as const)(
+    'asks for the new page order even if the window is still behind at the start of %s',
+    async (format) => {
+      const { runner, id, move, read } = await setUp(async () => undefined);
+      await move();
+      const result = await runner.run(id, asked(format));
+      expect(result.pagesExported).toBe(3);
+      expect(read).toEqual([320, 310, 330]);
+    }
+  );
+
   it.each(['docx', 'png'] as const)(
     'stops a %s export instead of mixing two versions',
     async (format) => {
@@ -133,16 +171,18 @@ describe('an export whose document changes under it', () => {
 
 it('is not taken for a page that will not answer', () => {
   expect(nullUnlessChanged(new Error('That page took too long.'))).toBeNull();
+  expect(() => nullUnlessChanged(new PageNotReadyError())).toThrow(/still updating/);
   expect(() => nullUnlessChanged(new DocumentChangedError())).toThrow(CHANGED_DURING_EXPORT);
 });
 
 it('does not keep words recognized while the document changed', async () => {
   let isCurrent = true;
-  const recognizeText = async (): Promise<never> => {
+  const recognizeText: ExporterContext['recognizeText'] = async (...args) => {
+    expect(args[4]).toBe(0);
     isCurrent = false;
     return { bytes: new Uint8Array([1]), pagesIn: 1, pagesOut: 1 } as never;
   };
-  const context = fromOneVersion('doc', () => isCurrent, { recognizeText } as never);
+  const context = fromOneVersion('doc', () => isCurrent, { recognizeText } as never, 0);
   const run = context.recognizeText('doc', new Uint8Array([1]), [1], () => undefined);
   await expect(run).rejects.toThrow(CHANGED_DURING_EXPORT);
 });

@@ -4,11 +4,17 @@
  * shortcut, and a retry all share one implementation.
  */
 
-import type { AiChunk, AiMessage, CenturionToolDecision, DocumentSession } from '@shared/types';
+import type {
+  AiAskResult,
+  AiChunk,
+  AiMessage,
+  CenturionToolDecision,
+  DocumentSession,
+} from '@shared/types';
 import { validateToolCall } from '@shared/centurion-tools';
 import { STOPPED_NOTHING_CHANGED } from '@shared/progress';
 import { useAppStore } from '@renderer/app/store';
-import { extractDocumentText, type TextFilters } from '@renderer/lib/extract-text';
+import { extractDocumentText } from '@renderer/lib/extract-text';
 import { marksOf, useRedactionStore } from '@renderer/features/redact/redaction-store';
 import type { PdfRect, RedactionBox } from '@shared/types';
 import type { ViewerApi } from '@renderer/components/viewer';
@@ -32,36 +38,79 @@ function byPage(entries: readonly { page: number; rect: PdfRect }[]): Map<number
   return pages;
 }
 
+const HISTORY_NOTICE =
+  'Centurion left out earlier messages because it could not read all the text under the redaction marks.';
+
 /**
  * What Centurion's reading leaves out or labels: text under pending redaction
  * marks is not sent at all, and text nobody can see goes labelled as hidden
  * (the same rule Remove hidden information uses). Main not answering leaves
  * the hidden text unlabelled, never the marked text sent.
  */
-async function filtersFor(docId: string): Promise<TextFilters> {
+async function filtersFor(
+  session: DocumentSession,
+  marks: readonly RedactionBox[],
+  previous: AiMessage[]
+): Promise<{ history: AiMessage[]; withheld: Map<number, PdfRect[]> }> {
+  const withheld = byPage(marks);
+  if (previous.length === 0 || marks.length === 0) return { history: previous, withheld };
+  const { withholdConversation } = await import('./conversation-withholding');
+  const history = await withholdConversation(session.bytes, marks, previous);
+  if (history === null) store().setHistoryNotice(session.id, HISTORY_NOTICE);
+  return { history: history ?? [], withheld };
+}
+
+async function sendAsk(
+  session: DocumentSession,
+  selection: ContextSelection,
+  previous: AiMessage[],
+  question: string,
+  toolsEnabled: boolean
+): Promise<AiAskResult | null> {
+  const docId = session.id;
   // Wherever they are held (the attorney may go to another tab), with any made during the wait.
-  const held = (): readonly RedactionBox[] => marksOf(useRedactionStore.getState(), docId);
-  const before = held();
-  const unseen = await window.librarius.ops.unseenText(docId).catch(() => []);
-  const marks = [...before, ...held()];
-  return {
-    withheld: byPage(marks),
-    unseen: new Map(unseen.map((page) => [page.page, page.boxes])),
-  };
+  const seen = new Set<RedactionBox>(marksOf(useRedactionStore.getState(), docId));
+  const unsubscribe = useRedactionStore.subscribe((state) => {
+    for (const mark of marksOf(state, docId)) seen.add(mark);
+  });
+  try {
+    store().startAsk(docId, question);
+    const unseenPages = await window.librarius.ops.unseenText(docId).catch(() => []);
+    const unseen = new Map(unseenPages.map((page) => [page.page, page.boxes]));
+    for (;;) {
+      if (store().stopping) return null;
+      const marks = [...seen];
+      const { history, withheld } = await filtersFor(session, marks, previous);
+      const extracted = await extractDocumentText(session.bytes, selectedPages(selection), {
+        withheld,
+        unseen,
+      });
+      // Both readings can yield while the attorney draws, resizes or moves a mark.
+      if (seen.size !== marks.length) continue;
+      if (store().stopping) return null;
+      const latest = useAppStore.getState().sessions.find((open) => open.id === docId);
+      if (latest !== undefined && latest.bytes !== session.bytes) {
+        throw new Error('The document changed while Centurion was reading it. Please ask again.');
+      }
+      const messages: AiMessage[] = [...history, { role: 'user', content: question }];
+      return window.librarius.ai.ask(
+        buildAskPayload(docId, messages, selection, extracted.text, toolsEnabled)
+      );
+    }
+  } finally {
+    unsubscribe();
+  }
 }
 
 /**
- * The conversation so far, plus the new question, in the wire shape. Confirm
- * cards are UI entries, not turns: what Centurion did is already in the answer
- * it wrote about doing it.
+ * The conversation so far in the wire shape, ready to check against the marks.
+ * The new question is added after withholding. Confirm cards are UI entries,
+ * not turns: what Centurion did is already in the answer it wrote about doing it.
  */
-function conversation(docId: string, question: string): AiMessage[] {
-  return [
-    ...threadOf(docId)
-      .entries.filter(isTurn)
-      .map((entry) => ({ role: entry.role, content: entry.content })),
-    { role: 'user' as const, content: question },
-  ];
+function conversation(docId: string): AiMessage[] {
+  return threadOf(docId)
+    .entries.filter(isTurn)
+    .map((entry) => ({ role: entry.role, content: entry.content }));
 }
 
 function selectionFor(session: DocumentSession, currentPage: number): ContextSelection {
@@ -89,15 +138,12 @@ export async function askCenturion(
   if (trimmed === '' || store().askingDocId !== null) return;
 
   const selection = selectionFor(session, currentPage);
-  const messages = conversation(session.id, trimmed);
+  const previous = conversation(session.id);
   const toolsEnabled = threadOf(session.id).toolsEnabled;
-  store().startAsk(session.id, trimmed);
   try {
-    const filters = await filtersFor(session.id);
-    const extracted = await extractDocumentText(session.bytes, selectedPages(selection), filters);
-    const payload = buildAskPayload(session.id, messages, selection, extracted.text, toolsEnabled);
-    const result = await window.librarius.ai.ask(payload);
-    store().finishAsk(result.text);
+    const result = await sendAsk(session, selection, previous, trimmed, toolsEnabled);
+    if (result === null) store().failAsk('');
+    else store().finishAsk(result.text);
   } catch (error) {
     // A question the attorney stopped is not a failure to show or to remedy.
     const stopped = store().stopping;

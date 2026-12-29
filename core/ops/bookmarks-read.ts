@@ -3,12 +3,20 @@
  * the raw /Outlines dictionary tree: /First then /Next for siblings, /First for
  * children, and a destination that may be a direct array, a named destination,
  * or a GoTo action. Unresolvable destinations keep the title and fall back to
- * page 1 rather than dropping the bookmark.
+ * page 1 rather than dropping the bookmark. That fallback is for the panel
+ * alone. A file must never acquire a destination from it.
  */
 
-import { PDFArray, PDFDict, PDFHexString, PDFName, PDFRef, PDFString } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRef, PDFString } from 'pdf-lib';
 import type { PDFDocument, PDFObject } from 'pdf-lib';
 import type { BookmarkNode } from '@shared/types';
+import { nameAt, pageNumbersByRef, textOf } from './scrub-items-trees';
+
+/** Only full copies may reuse the original destination or action. */
+export interface OutlineNode extends BookmarkNode {
+  unresolved?: PDFDict;
+  children: OutlineNode[];
+}
 
 /** Cycle/runaway guard: a malformed outline must not hang the app. */
 const MAX_NODES = 20_000;
@@ -16,13 +24,6 @@ const MAX_NAME_TREE_DEPTH = 32;
 
 function asRef(object: PDFObject | undefined): PDFRef | undefined {
   return object instanceof PDFRef ? object : undefined;
-}
-
-/** page ref tag → 1-based page number, so a /Dest can name its page. */
-function pageNumbersByRef(document: PDFDocument): Map<string, number> {
-  const map = new Map<string, number>();
-  document.getPages().forEach((page, index) => map.set(page.ref.tag, index + 1));
-  return map;
 }
 
 function titleOf(item: PDFDict): string {
@@ -43,23 +44,19 @@ function scanNamePairs(names: PDFArray | undefined, name: string): PDFObject | u
 
 /** Walks a /Names name tree (or a flat /Dests dict) for one destination name. */
 function lookupNamedDestination(
-  document: PDFDocument,
+  seen: Set<PDFDict>,
   name: string,
   node: PDFDict | undefined,
   depth: number
 ): PDFObject | undefined {
-  if (node === undefined || depth > MAX_NAME_TREE_DEPTH) return undefined;
+  if (node === undefined || depth > MAX_NAME_TREE_DEPTH || seen.has(node)) return undefined;
+  seen.add(node);
   const match = scanNamePairs(node.lookupMaybe(PDFName.of('Names'), PDFArray), name);
   if (match !== undefined) return match;
 
   const kids = node.lookupMaybe(PDFName.of('Kids'), PDFArray);
   for (let index = 0; kids !== undefined && index < kids.size(); index += 1) {
-    const found = lookupNamedDestination(
-      document,
-      name,
-      kids.lookupMaybe(index, PDFDict),
-      depth + 1
-    );
+    const found = lookupNamedDestination(seen, name, kids.lookupMaybe(index, PDFDict), depth + 1);
     if (found !== undefined) return found;
   }
   return undefined;
@@ -70,23 +67,29 @@ function namedDestination(document: PDFDocument, name: string): PDFObject | unde
   const legacy = catalog.lookupMaybe(PDFName.of('Dests'), PDFDict)?.lookup(PDFName.of(name));
   if (legacy !== undefined) return legacy;
   const tree = catalog.lookupMaybe(PDFName.of('Names'), PDFDict);
-  return lookupNamedDestination(document, name, tree?.lookupMaybe(PDFName.of('Dests'), PDFDict), 0);
+  return lookupNamedDestination(
+    new Set(),
+    name,
+    tree?.lookupMaybe(PDFName.of('Dests'), PDFDict),
+    0
+  );
 }
 
 /** A destination is an array; a dict wraps it under /D; a name points at one. */
-function destinationArray(
+export function destinationArray(
   document: PDFDocument,
   value: PDFObject | undefined
 ): PDFArray | undefined {
-  const resolved = value instanceof PDFRef ? document.context.lookup(value) : value;
-  if (resolved instanceof PDFArray) return resolved;
-  if (resolved instanceof PDFDict) {
-    return destinationArray(document, resolved.get(PDFName.of('D')));
-  }
-  if (resolved instanceof PDFName)
-    return destinationArray(document, namedDestination(document, resolved.decodeText()));
-  if (resolved instanceof PDFString || resolved instanceof PDFHexString) {
-    return destinationArray(document, namedDestination(document, resolved.decodeText()));
+  let resolved = document.context.lookup(value);
+  for (let depth = 0; depth < MAX_NAME_TREE_DEPTH; depth += 1) {
+    if (resolved instanceof PDFArray) return resolved;
+    if (resolved instanceof PDFDict) {
+      resolved = resolved.lookup(PDFName.of('D'));
+      continue;
+    }
+    const name = textOf(resolved);
+    if (name === null) return undefined;
+    resolved = namedDestination(document, name);
   }
   return undefined;
 }
@@ -99,7 +102,13 @@ export function destinationPageOf(
 ): number | undefined {
   const array = destinationArray(document, value);
   const target = array !== undefined && array.size() > 0 ? array.get(0) : undefined;
-  return target instanceof PDFRef ? pages.get(target.tag) : undefined;
+  if (target instanceof PDFRef && pages.has(target.tag)) return pages.get(target.tag);
+  const number = document.context.lookup(target);
+  if (!(number instanceof PDFNumber)) return undefined;
+  const index = number.asNumber();
+  return Number.isInteger(index) && index >= 0 && index < document.getPageCount()
+    ? index + 1
+    : undefined;
 }
 
 /** The page a bookmark or link goes to: its /Dest, else its go-to action's /D. */
@@ -109,38 +118,46 @@ export function itemPageOf(
   pages: ReadonlyMap<string, number>
 ): number | undefined {
   const direct = destinationPageOf(document, item.get(PDFName.of('Dest')), pages);
-  const action = item.lookupMaybe(PDFName.of('A'), PDFDict);
-  return direct ?? destinationPageOf(document, action?.get(PDFName.of('D')), pages);
+  if (direct !== undefined) return direct;
+  const action = item.lookup(PDFName.of('A'));
+  if (!(action instanceof PDFDict) || nameAt(action, 'S') !== 'GoTo') return undefined;
+  return destinationPageOf(document, action.get(PDFName.of('D')), pages);
 }
 
-function destinationPage(document: PDFDocument, item: PDFDict, pages: Map<string, number>): number {
-  return itemPageOf(document, item, pages) ?? 1;
+function outlineNode(
+  item: PDFDict,
+  page: number | undefined,
+  children: OutlineNode[]
+): OutlineNode {
+  const title = titleOf(item);
+  if (page !== undefined) return { title, page, children };
+  const node = { title, page: 1, noTarget: true, children };
+  if (children.length && !item.has(PDFName.of('Dest')) && !item.has(PDFName.of('A'))) return node;
+  return { ...node, unresolved: item };
 }
 
 function readSiblings(
   document: PDFDocument,
   first: PDFObject | undefined,
+  /** page ref tag → 1-based page number, so a /Dest can name its page. */
   pages: Map<string, number>,
   visited: Set<string>
-): BookmarkNode[] {
-  const nodes: BookmarkNode[] = [];
+): OutlineNode[] {
+  const nodes: OutlineNode[] = [];
   let ref = asRef(first);
   while (ref !== undefined && !visited.has(ref.tag) && visited.size < MAX_NODES) {
     visited.add(ref.tag);
     const item = document.context.lookupMaybe(ref, PDFDict);
     if (item === undefined) break;
-    nodes.push({
-      title: titleOf(item),
-      page: destinationPage(document, item, pages),
-      children: readSiblings(document, item.get(PDFName.of('First')), pages, visited),
-    });
+    const children = readSiblings(document, item.get(PDFName.of('First')), pages, visited);
+    nodes.push(outlineNode(item, itemPageOf(document, item, pages), children));
     ref = asRef(item.get(PDFName.of('Next')));
   }
   return nodes;
 }
 
 /** The document's full outline tree, or an empty array when it has none. */
-export function readOutline(document: PDFDocument): BookmarkNode[] {
+export function readOutline(document: PDFDocument): OutlineNode[] {
   const root = document.catalog.lookupMaybe(PDFName.of('Outlines'), PDFDict);
   if (root === undefined) return [];
   return readSiblings(

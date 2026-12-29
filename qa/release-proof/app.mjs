@@ -6,6 +6,42 @@ import path from 'node:path';
 
 export const APP_DIR = path.resolve(import.meta.dirname, '..', '..');
 
+// Runs in the main process. Safe to run twice: it only sets the queues and the stand-ins.
+function holdDialogs({ dialog }) {
+  const qa = { open: [], save: [], box: [], asked: [] };
+  globalThis.__releaseProof = qa;
+  dialog.showOpenDialog = async () => {
+    const next = qa.open.shift();
+    return next ? { canceled: false, filePaths: next } : { canceled: true, filePaths: [] };
+  };
+  dialog.showSaveDialog = async () => {
+    const next = qa.save.shift();
+    return next ? { canceled: false, filePath: next } : { canceled: true };
+  };
+  dialog.showMessageBox = async (...args) => {
+    const prompt = args.find((arg) => Array.isArray(arg?.buttons)) ?? {};
+    const wanted = qa.box.shift();
+    const index = (prompt.buttons ?? []).findIndex((label) => wanted && label.includes(wanted));
+    qa.asked.push({ message: prompt.message, detail: prompt.detail, buttons: prompt.buttons });
+    return { response: index >= 0 ? index : (prompt.cancelId ?? 1), checkboxChecked: false };
+  };
+}
+
+/**
+ * On a busy machine Electron can collect the promise of the first calls into the main process
+ * before it answers. Nothing has been checked yet, so that one error is asked again.
+ */
+async function untilAnswered(call, tries = 8) {
+  for (let left = tries; ; left -= 1) {
+    try {
+      return await call();
+    } catch (error) {
+      if (left <= 1 || !/promise was garbage collected/i.test(error.message)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+}
+
 export async function launchApp(workDir, files = []) {
   if (!process.env.DISPLAY) {
     throw new Error('No DISPLAY – run under xvfb-run (qa/release-proof.sh does).');
@@ -22,28 +58,16 @@ export async function launchApp(workDir, files = []) {
     env: { ...process.env, LP_NUM_THREADS: process.env.LP_NUM_THREADS ?? '2' },
     timeout: 60000,
   });
-  const page = await app.firstWindow();
-  await page.waitForLoadState('domcontentloaded');
-  await app.evaluate(({ dialog }) => {
-    const qa = { open: [], save: [], box: [], asked: [] };
-    globalThis.__releaseProof = qa;
-    dialog.showOpenDialog = async () => {
-      const next = qa.open.shift();
-      return next ? { canceled: false, filePaths: next } : { canceled: true, filePaths: [] };
-    };
-    dialog.showSaveDialog = async () => {
-      const next = qa.save.shift();
-      return next ? { canceled: false, filePath: next } : { canceled: true };
-    };
-    dialog.showMessageBox = async (...args) => {
-      const prompt = args.find((arg) => Array.isArray(arg?.buttons)) ?? {};
-      const wanted = qa.box.shift();
-      const index = (prompt.buttons ?? []).findIndex((label) => wanted && label.includes(wanted));
-      qa.asked.push({ message: prompt.message, detail: prompt.detail, buttons: prompt.buttons });
-      return { response: index >= 0 ? index : (prompt.cancelId ?? 1), checkboxChecked: false };
-    };
-  });
-  return { app, page };
+  try {
+    const page = await app.firstWindow();
+    await page.waitForLoadState('domcontentloaded');
+    await untilAnswered(() => app.evaluate(holdDialogs));
+    return { app, page };
+  } catch (error) {
+    // Nobody else holds this app yet, and left running it would keep the proof from ever ending.
+    app.process().kill('SIGKILL');
+    throw error;
+  }
 }
 
 /** Queue the answer to the next native dialog of that kind ('open' | 'save' | 'box'). */

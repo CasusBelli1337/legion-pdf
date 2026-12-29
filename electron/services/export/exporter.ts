@@ -63,6 +63,7 @@ export interface ExporterContext {
   requestRaster(request: {
     docId: string;
     page: number;
+    revision?: number;
     dpi: number;
     annotations?: RasterAnnotations;
   }): Promise<PageRaster>;
@@ -76,7 +77,8 @@ export interface ExporterContext {
     docId: string,
     bytes: Uint8Array,
     pages: readonly number[],
-    onProgress: (current: number, total: number) => void
+    onProgress: (current: number, total: number) => void,
+    revision?: number
   ): Promise<OpResult<OcrRunDetail>>;
   /** Puts bytes in the doc store WITHOUT a tab; answers the id layouts read by. */
   adopt(bytes: Uint8Array, fileName: string): Promise<string>;

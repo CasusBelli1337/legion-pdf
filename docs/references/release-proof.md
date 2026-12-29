@@ -11,6 +11,12 @@ Exit code 0 means every required check held on all five documents. Anything
 else means no release until the table at the end has been read. A run takes
 about three minutes on the rig (target: under ten).
 
+Before every release, also run the Word export gate on that build with
+`LP_NUM_THREADS=2 xvfb-run -a -s "-screen 0 1400x1000x24" npm run word:gate`.
+It drives the real Export panel and reads the saved DOCX files to check text,
+that every picture's own data is untouched (not its size on the page), and rules on scanned pages. It requires Tesseract for the scanned
+pleading and runs without Word. Any failed check blocks the release.
+
 ## What it proves
 
 The unit tests prove each operation on its own. The red team attacks files

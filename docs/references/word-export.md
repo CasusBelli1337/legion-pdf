@@ -833,6 +833,22 @@ paragraph's alignment, indents, pitch, space above and first words.
 (`npm run build` first, with a display) through a real export from the Export
 panel, for the parts the suite cannot see.
 
+Run `LP_NUM_THREADS=2 xvfb-run -a -s "-screen 0 1400x1000x24" npm run word:gate`
+after building, before every release. The gate exports the pleading and picture
+fixtures through one built app and checks the saved Word packages. It compares
+editable word counts and picture counts, and holds every picture to three
+things: the decoded pixels of its source, the bytes the same app writes for that
+picture alone, and the bytes 0.10.2 wrote (`qa/word-export/released-pictures.json`).
+That goes for `pictures-hidden.pdf` too: a picture the page covers or cuts off
+still goes into Word whole. `npm run word:gate -- --next` checks the rule planned
+for the next release, that only what the page shows goes in, and fails until then. A two-page
+searchable scan also checks the count and length of its caption rules, table
+borders and underlines, with and without an overlaid filing mark. The bare scan uses a
+separate OCR-panel run as its text reference and needs Tesseract. The gate needs
+no Word and exits non-zero on any failed check. Rebuild the picture fixtures
+with `node qa/word-export/make-pictures.mjs` and the ruled scan with
+`node qa/word-export/make-scan-lines.mjs` (requires poppler).
+
 ### Rebuilding the corpus
 
 `npm run corpus:word` needs Word, poppler and Tesseract, plus the pleading

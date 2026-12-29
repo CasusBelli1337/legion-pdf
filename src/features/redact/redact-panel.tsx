@@ -207,8 +207,16 @@ function DoneView({ redaction }: SectionProps) {
       {receipt !== null && (
         <RedactionReport receipt={receipt} resultDocId={resultDocId} sourceDocId={sourceDocId} />
       )}
-      <ActionButton label="Mark something else" onClick={redaction.run.reset} />
     </>
+  );
+}
+
+/** Pinned: under a long receipt on a small screen the way on was out of sight. */
+function DoneActions({ redaction }: SectionProps) {
+  return (
+    <PanelActions>
+      <ActionButton label="Mark something else" onClick={redaction.run.reset} />
+    </PanelActions>
   );
 }
 
@@ -247,10 +255,11 @@ function IdleView({ redaction, coverage }: SectionProps & { coverage: TextCovera
 /** Keyed off the document in front: the text check belongs to that document's bytes. */
 function RedactBody({ session, redaction }: SectionProps & { session: DocumentSession }) {
   const coverage = useTextCoverage(session);
-  const idle = redaction.run.state.phase === 'idle';
-  const View = redaction.run.state.phase === 'idle' ? null : VIEWS[redaction.run.state.phase];
+  const { phase } = redaction.run.state;
+  const View = phase === 'idle' ? null : VIEWS[phase];
+  const Actions = phase === 'idle' ? ApplyActions : phase === 'done' ? DoneActions : null;
   return (
-    <PanelBody actions={idle ? <ApplyActions redaction={redaction} /> : undefined}>
+    <PanelBody actions={Actions === null ? undefined : <Actions redaction={redaction} />}>
       {View === null ? (
         <IdleView redaction={redaction} coverage={coverage} />
       ) : (

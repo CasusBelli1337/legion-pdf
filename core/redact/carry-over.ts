@@ -28,6 +28,7 @@ export function redactTitles(
 ): BookmarkNode[] {
   return tree.map((node) => ({
     title: quotesAnything(node.title, needles) ? REDACTED_TITLE : node.title,
+    ...(node.noTarget ? { noTarget: true } : {}),
     page: node.page,
     children: redactTitles(node.children, needles),
   }));

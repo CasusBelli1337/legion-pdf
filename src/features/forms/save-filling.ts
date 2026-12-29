@@ -10,9 +10,36 @@
 
 import { countOf } from '@shared/plural';
 import { whileChanging } from '@renderer/app/document-work';
-import { useAppStore } from '@renderer/app/store';
+import { getSessionBytes, useAppStore } from '@renderer/app/store';
 import { describeError } from '@renderer/lib/describe-error';
-import { editsFor, useFormStore } from './form-store';
+import { editsFor, hasPendingFormEdits, useFormStore } from './form-store';
+import type { FieldEdits } from './form-store';
+
+const writing = new Map<string, FieldEdits>();
+/** What the last finished write put into each document, and the bytes it made. */
+const lastWrites = new Map<string, { bytes: Uint8Array | undefined; written: FieldEdits }>();
+
+/**
+ * The answers a save has just put into the file. None once anything else has changed the
+ * document, and none while another write is under way: then the same value typed again is
+ * a correction, and dropping it left the answer the attorney had taken back in the file.
+ */
+export function answersJustWritten(docId: string): FieldEdits {
+  const last = lastWrites.get(docId);
+  if (last === undefined || writing.has(docId)) return {};
+  return last.bytes === getSessionBytes(docId) ? last.written : {};
+}
+
+/** A value from the old bytes can be a new answer while those bytes are being replaced. */
+export function answersBeingWritten(docId: string): FieldEdits | undefined {
+  return writing.get(docId);
+}
+
+export function requireWrittenAnswers(docId: string): void {
+  if (hasPendingFormEdits(docId)) {
+    throw new Error('You changed a form answer while it was being written. Try the action again.');
+  }
+}
 
 /**
  * Writes one document's typed answers into its bytes and throws when they will
@@ -20,14 +47,25 @@ import { editsFor, useFormStore } from './form-store';
  * pages away or copies them out (Flatten, Delete, Extract, Split, Combine): an
  * answer still waiting then has no field left to be written into, and used to
  * be lost from the page and to stop every later save.
+ *
+ * Save can finish with the answers it already wrote and leave new ones pending.
  */
-export async function writeTypedAnswers(docId: string): Promise<void> {
-  const answers = Object.entries(editsFor(docId));
-  if (answers.length === 0) return;
-  const values = answers.map(([name, value]) => ({ name, value }));
-  await window.librarius.ops.fillForm(docId, { values });
-  useFormStore.getState().clearDocument(docId);
-  useAppStore.getState().replaceSession(await window.librarius.file.read(docId));
+export async function writeTypedAnswers(docId: string, keepNewer = false): Promise<void> {
+  if (writing.has(docId)) throw new Error('Form answers are already being written. Try again.');
+  const written = editsFor(docId);
+  const values = Object.entries(written).map(([name, value]) => ({ name, value }));
+  if (values.length === 0) return;
+  writing.set(docId, written);
+  try {
+    await window.librarius.ops.fillForm(docId, { values });
+    const session = await window.librarius.file.read(docId);
+    useAppStore.getState().replaceSession(session);
+    lastWrites.set(docId, { bytes: getSessionBytes(docId), written });
+    useFormStore.getState().clearWritten(docId, written);
+  } finally {
+    writing.delete(docId);
+  }
+  if (!keepNewer) requireWrittenAnswers(docId);
 }
 
 /** True when the save may proceed; false stopped it. `outcome` ends the sentence when it did. */
@@ -43,7 +81,7 @@ export async function commitFormValuesFor(
   try {
     await whileChanging(docId, label, () => {
       store.setBusy(label);
-      return writeTypedAnswers(docId);
+      return writeTypedAnswers(docId, true);
     });
     return true;
   } catch (error) {

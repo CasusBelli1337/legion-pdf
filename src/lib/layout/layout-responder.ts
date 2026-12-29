@@ -9,6 +9,8 @@
 
 import { OPS } from 'pdfjs-dist';
 import type { LayoutRequest, LayoutResponse } from '@shared/types';
+import { bytesAtRevision, PageNotReadyError } from '@shared/page-revision';
+import type { DocumentSession } from '@shared/types';
 import type { Unsubscribe } from '@shared/bridge';
 import { acquireDocument, releaseDocument } from '@renderer/components/viewer';
 import { engineForDocument } from '@renderer/features/select-copy';
@@ -42,14 +44,15 @@ async function layoutOf(document: PDFDocumentProxy, request: LayoutRequest) {
 
 async function answer(
   request: LayoutRequest,
-  getBytes: (docId: string) => Uint8Array | undefined,
+  getSession: (docId: string) => DocumentSession | undefined,
   detached: DetachedDocuments
 ): Promise<LayoutResponse> {
-  const bytes = getBytes(request.docId);
-  if (bytes === undefined) {
-    const layout = await layoutOf(await detached.open(request.docId), request);
+  const session = getSession(request.docId);
+  if (session === undefined) {
+    const layout = await layoutOf(await detached.open(request.docId, request.revision), request);
     return { requestId: request.requestId, layout };
   }
+  const bytes = bytesAtRevision(session, request.revision);
   const document = await acquireDocument(bytes);
   try {
     return { requestId: request.requestId, layout: await layoutOf(document, request) };
@@ -60,14 +63,15 @@ async function answer(
 
 /** Wire the renderer half. Call once at app start; the result unsubscribes. */
 export function registerLayoutResponder(
-  getBytes: (docId: string) => Uint8Array | undefined
+  getSession: (docId: string) => DocumentSession | undefined
 ): Unsubscribe {
   const detached = new DetachedDocuments();
   const unsubscribe = window.librarius.layout.onRequest((request) => {
-    void answer(request, getBytes, detached)
+    void answer(request, getSession, detached)
       .catch((error: unknown) => ({
         requestId: request.requestId,
         layout: null,
+        ...(error instanceof PageNotReadyError ? { revisionMismatch: true } : {}),
         error: error instanceof Error ? error.message : String(error),
       }))
       .then((response) => window.librarius.layout.respond(response));
